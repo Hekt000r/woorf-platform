@@ -16,6 +16,93 @@ static class BackendApiCases
             local copy = pellet:clone()
             assert(copy ~= pellet and copy.Size == Vector3.new(1, 2, 3))
             """, 0, "", "");
+        yield return ("Legacy surface joints respect workspace and imported face tolerances", """
+            local m = Instance.new("Model")
+            local a = Instance.new("Part",m)
+            a.Size = Vector3.new(2,2,2)
+            local b = a:Clone()
+            b.Parent = m
+            b.Position = Vector3.new(0,2.005,0)
+            a.TopSurface = Enum.SurfaceType.Weld
+            m:MakeJoints()
+            assert(not m:FindFirstChildWhichIsA("JointInstance",true))
+            m.Parent = workspace
+            for _,pair in {{"Weld","Weld"},{"Hinge","Rotate"},{"Motor","RotateV"},{"SteppingMotor","RotateP"}} do
+                a.TopSurface = Enum.SurfaceType[pair[1]]
+                m:MakeJoints()
+                assert(#a:GetJoints() == 1 and a:GetJoints()[1].ClassName == pair[2],pair[1])
+                m:BreakJoints()
+            end
+            a.TopSurface = Enum.SurfaceType.Studs
+            b.BottomSurface = Enum.SurfaceType.Studs
+            a:MakeJoints()
+            assert(#a:GetJoints() == 0)
+            b.BottomSurface = Enum.SurfaceType.Universal
+            a:MakeJoints()
+            assert(a:GetJoints()[1]:IsA("Snap"))
+            local clone = m:Clone()
+            clone.Parent = workspace
+            local copy = clone:FindFirstChildWhichIsA("Snap",true)
+            assert(copy.Part0:IsDescendantOf(clone) and copy.Part1:IsDescendantOf(clone))
+            assert(not pcall(function() a:MakeJoints({m}) end))
+            """, 0, "", "");
+        yield return ("Legacy surface joints hold a released structure until broken", """
+            local model = Instance.new("Model", workspace)
+            local function block(y)
+                local p = Instance.new("Part", model)
+                p.Size = Vector3.new(2,2,2)
+                p.Position = Vector3.new(0,y,0)
+                p.Anchored = true
+                p.CanCollide = false
+                return p
+            end
+            local a,b,c = block(10),block(12),block(14)
+            a.TopSurface = Enum.SurfaceType.Studs
+            b.BottomSurface = Enum.SurfaceType.Inlet
+            b.TopSurface = Enum.SurfaceType.Weld
+            model:MakeJoints()
+            assert(model:FindFirstChildWhichIsA("Snap",true), "missing snap")
+            model:MakeJoints()
+            b.Anchored,c.Anchored = false,false
+            task.wait(0.1)
+            assert(c.Position.Y == 14)
+            assert(c:IsGrounded() and c:GetRootPart() == a and b.AssemblyRootPart == a)
+            assert(#b:GetJoints() == 2 and #a:GetConnectedParts() == 1)
+            assert(#a:GetConnectedParts(true) == 2)
+            local joint = c:GetJoints()[1]
+            assert(joint:IsA("Weld") and joint.Active and joint.Enabled)
+            assert(joint.Part0.CFrame * joint.C0 == joint.Part1.CFrame * joint.C1)
+            joint.Enabled = false
+            assert(not joint.Active and #c:GetJoints() == 0)
+            joint.Enabled = true
+            b:BreakJoints()
+            assert(#a:GetJoints() == 0 and #c:GetJoints() == 0)
+            task.wait(0.1)
+            assert(c.Position.Y < 14)
+            """, 0, "", "");
+        yield return ("Legacy surface joints filter rotated contacts and respect external joints", """
+            local m = Instance.new("Model",workspace)
+            local a = Instance.new("Part",m)
+            a.Size = Vector3.new(2,2,2)
+            a.CFrame = CFrame.Angles(0.2,0.6,0.3)
+            local b = a:Clone()
+            b.Parent = workspace
+            a.RightSurface = Enum.SurfaceType.Glue
+            for _,offset in {CFrame.new(2,2,0), CFrame.new(2.1,0,0), CFrame.new(1,0,0)} do
+                b.CFrame = a.CFrame * offset
+                a:MakeJoints()
+                assert(#a:GetJoints() == 0)
+            end
+            b.CFrame = a.CFrame * CFrame.new(2,0,0)
+            a:MakeJoints({})
+            assert(#a:GetJoints() == 0)
+            a:MakeJoint({b})
+            local j = a:GetJoints()[1]
+            assert(j:IsA("Glue") and j:IsA("JointInstance"))
+            j.Parent = workspace
+            m:BreakJoints()
+            assert(#b:GetJoints() == 0)
+            """, 0, "", "");
         yield return ("BrickBattle tool MakeJoints is callable on a wall part", """
             local part = Instance.new("Part", workspace)
             part:MakeJoints()

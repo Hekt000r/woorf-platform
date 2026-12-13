@@ -133,8 +133,15 @@ internal sealed partial class InstanceBindings : IDisposable
                     if (!item.IsDestroyed) item.Parent = null;
                 return 0;
             case "ClearAllChildren": instance.ClearAllChildren(); return 0;
-            case "MakeJoints" when instance is Model model: model.MakeJoints(); return 0;
-            case "MakeJoints" when instance is BasePart: return 0;
+            case "MakeJoints" or "MakeJoint" when instance is Model model: model.MakeJoints(); return 0;
+            case "MakeJoints" or "MakeJoint" when instance is BasePart part:
+                part.MakeJoints(backendBindings.ReadJointCandidates(state)); return 0;
+            case "GetRootPart" when instance is BasePart part: return PushInstance(state, part.AssemblyRootPart);
+            case "GetJoints" when instance is BasePart part: return PushList(state, part.GetJoints());
+            case "GetConnectedParts" when instance is BasePart part:
+                return PushList(state, part.GetConnectedParts(ReadBoolean(state, 2, true)));
+            case "IsGrounded" when instance is BasePart part:
+                return PushBoolean(state, part.Anchored || part.GetConnectedParts(true).Any(p => p.Anchored));
             case "BreakJoints" when instance is Model model: model.BreakJoints(); return 0;
             case "BreakJoints" when instance is BasePart part: part.BreakJoints(); return 0;
             case "SetNetworkOwner" when instance is BasePart part:

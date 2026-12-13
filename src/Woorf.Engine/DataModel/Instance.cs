@@ -77,7 +77,8 @@ public partial class Instance
             "ForceField" => new ForceField(),
             "Model" => new Model(),
             "Camera" => new Camera(),
-            "Weld" or "Snap" => new RigidJoint(className),
+            "Weld" or "Snap" or "Glue" or "ManualWeld" or "WeldConstraint"
+                or "Rotate" or "RotateP" or "RotateV" => new RigidJoint(className),
             "Tool" => new Tool(),
             "Team" => new Team(),
             "Player" => new Player(),

@@ -8,7 +8,8 @@ using GameDataModel = Woorf.Engine.DataModel.DataModel;
 namespace Woorf.Engine.Projects;
 
 internal sealed record ProjectNode(string ClassName, string Name, int Id,
-    Dictionary<string, WireValue> Properties, ProjectNode[] Children, string? Source = null);
+    Dictionary<string, WireValue> Properties, ProjectNode[] Children, string? Source = null,
+    [property: System.Text.Json.Serialization.JsonPropertyOrder(-1)] int Surfaces = 0);
 
 internal static class ProjectInstances
 {
@@ -34,6 +35,7 @@ internal static class ProjectInstances
         }
         foreach (var (node, instance) in pending)
         {
+            if (instance is BasePart part) part.ApplySurfaces(node.Surfaces);
             foreach (var (name, value) in node.Properties)
                 SetProperty(instance, name, value.Decode(id => instances.GetValueOrDefault(id)));
             if (node.Source is not null && instance.IsA("LuaSourceContainer"))
@@ -93,7 +95,7 @@ internal static class ProjectInstances
         return isSupported ? instance.GetType().GetProperty(name) : null;
     }
 
-    private static bool IsPartProperty(string name) => name is "Size" or "CFrame" or "PivotOffset" or "Anchored"
+    private static bool IsPartProperty(string name) => BasePart.IsSurfaceProperty(name) || name is "Size" or "CFrame" or "PivotOffset" or "Anchored"
         or "CanCollide" or "CanTouch" or "CanQuery" or "Shape" or "CustomPhysicalProperties" or "Color"
         or "BrickColor" or "Material" or "Transparency";
 

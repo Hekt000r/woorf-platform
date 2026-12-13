@@ -21,6 +21,9 @@ public sealed class RigidJoint : Instance
     public CFrame C0 { get => c0; set => Set(ref c0, value, nameof(C0)); }
     /// <summary>Joint transform relative to the second part.</summary>
     public CFrame C1 { get => c1; set => Set(ref c1, value, nameof(C1)); }
+    /// <summary>Whether the enabled joint and both distinct endpoints share a workspace.</summary>
+    public bool Active => IsActive && Part0 != Part1 && SurfaceJoints.Container(this) is Workspace world &&
+        Part0!.IsDescendantOf(world) && Part1!.IsDescendantOf(world);
     internal bool IsActive => Enabled && Part0 is { IsDestroyed: false } && Part1 is { IsDestroyed: false };
 
     /// <inheritdoc/>

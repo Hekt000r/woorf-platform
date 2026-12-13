@@ -8,7 +8,7 @@ internal sealed partial class WireGraph : IDisposable
     private readonly bool isAuthority;
     private readonly Dictionary<Model, BasePart> primaryReferences = [];
     private readonly Dictionary<BasePart, HashSet<Model>> dependents = [];
-    private readonly Dictionary<Instance, Instance> backendReferences = [];
+    private readonly Dictionary<Instance, (Instance? First, Instance? Second)> backendReferences = [];
     private readonly Dictionary<Instance, HashSet<Instance>> backendDependents = [];
     private readonly HashSet<Instance> dirty = [];
     private readonly Dictionary<int, WireNode> captured = [];
@@ -119,21 +119,34 @@ internal sealed partial class WireGraph : IDisposable
 
     private void TrackBackendReference(Instance instance)
     {
-        var reference = instance switch { Player player => player.Team, ValueObject value => value.Value as Instance, _ => null };
-        if (backendReferences.GetValueOrDefault(instance) == reference) return;
+        (Instance? First, Instance? Second) references = instance switch
+        {
+            Player player => (player.Team, null),
+            ValueObject value => (value.Value as Instance, null),
+            RigidJoint joint => (joint.Part0, joint.Part1),
+            _ => default
+        };
+        if (backendReferences.GetValueOrDefault(instance) == references) return;
         ForgetBackendReference(instance);
-        if (reference is null) return;
-        backendReferences[instance] = reference;
-        if (!backendDependents.TryGetValue(reference, out var holders)) backendDependents[reference] = holders = [];
-        holders.Add(instance);
+        if (references == default) return;
+        backendReferences[instance] = references;
+        foreach (var reference in new[] { references.First, references.Second })
+        {
+            if (reference == null) continue;
+            if (!backendDependents.TryGetValue(reference, out var holders)) backendDependents[reference] = holders = [];
+            holders.Add(instance);
+        }
     }
 
     private void ForgetBackendReference(Instance instance)
     {
-        if (!backendReferences.Remove(instance, out var reference)) return;
-        if (!backendDependents.TryGetValue(reference, out var holders)) return;
-        holders.Remove(instance);
-        if (holders.Count == 0) backendDependents.Remove(reference);
+        if (!backendReferences.Remove(instance, out var references)) return;
+        foreach (var reference in new[] { references.First, references.Second })
+        {
+            if (reference == null || !backendDependents.TryGetValue(reference, out var holders)) continue;
+            holders.Remove(instance);
+            if (holders.Count == 0) backendDependents.Remove(reference);
+        }
     }
 
     public void Dispose()

@@ -15,6 +15,7 @@ internal static class PhysicsBindings
             return true;
         }
         if (instance is not BasePart part) return false;
+        if (property == "AssemblyRootPart") { codec.Push(state, part.AssemblyRootPart); return true; }
         if (BasePart.IsSurfaceProperty(property)) { codec.Push(state, part.GetSurface(property)); return true; }
         if (part is Part shaped && property == "_Shape") { codec.Push(state, (double)shaped.Shape); return true; }
         object? value = property switch

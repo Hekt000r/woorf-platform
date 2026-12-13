@@ -208,12 +208,38 @@ adds opt-in spawning, walking, grounded jumping, full horizontal air control and
 death/respawn. Step climbing, moving-platform attachment and richer character state
 remain future work. Its walkable support threshold is normal.Y >= 0.7.
 
+## Legacy surface joints
+
+[Model:MakeJoints()](https://create.roblox.com/docs/reference/engine/classes/Model#MakeJoints)
+checks descendant blocks against neighbors, including blocks outside the model
+in Workspace. [BasePart:MakeJoints()](https://create.roblox.com/docs/reference/engine/classes/BasePart#MakeJoints)
+checks one block and accepts an optional array of candidate parts. Both accept
+`MakeJoint` as a compatibility alias. The receiver must be in Workspace.
+Calls preserve poses and skip existing pairs.
+
+Opposing faces must overlap in area and meet within 0.01 studs. Weld or Glue
+can join a smooth neighbor. Studs meet Inlet, and Universal accepts either
+or another Universal. These connections create Weld, Glue or Snap instances.
+Smooth pairs, balls and edge-only contacts do not join. Converted wedges use
+their box proxies. Hinge, Motor and SteppingMotor create Rotate, RotateV and
+RotateP respectively. The solver holds them at their initial angle and includes
+them in rigid assembly queries. It does not simulate free rotation or drives.
+
+Enabled rigid connections in Workspace transmit anchoring and form compound
+bodies when released. `BreakJoints()` removes joints attached to the receiver
+or a model's parts, including connections parented outside the model.
+`GetJoints()` lists active links and `GetConnectedParts(true)` follows them
+recursively. The default is direct neighbors. `IsGrounded()` includes indirect
+anchors. `GetRootPart()` and `AssemblyRootPart` prefer anchors, then largest
+face area, then workspace order. RootPriority and the full Roblox root rules
+are unsupported. C0 and C1 record offsets. Editing them does not reposition parts.
+
 ## Compatibility boundaries
 
 This is a tested box-physics subset, not Roblox-identical physics. Current limits:
 
-- Each Part is an independent body. Welded assemblies, joints, constraints,
-  assembled character rigs and network ownership are not implemented. The separate
+- General articulated constraints, assembled character rigs and distributed
+  network physics are unsupported. The separate
   single-collider controller provides the documented basic character movement subset.
 - No cylinder/capsule/mesh/terrain collisions, collision groups,
   fluids, aerodynamic forces or automatic fallen-part destruction.

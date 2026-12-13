@@ -75,15 +75,16 @@ public class Model : Instance
     /// <returns>Local spans of the oriented bounds in studs.</returns>
     public Vector3 GetExtentsSize() => GetBoundingBox().Size;
 
-    // Legacy scripts call MakeJoints after moving geometry. Imported welds are already
-    // explicit and the solver does not synthesize surface joints, so this is accepted as a no-op.
-    /// <summary>Accepts legacy calls without creating automatic joints.</summary>
-    public void MakeJoints() { }
+    /// <summary>Joins compatible touching faces of descendant blocks without moving them.</summary>
+    public void MakeJoints() => SurfaceJoints.Make(this);
 
     /// <summary>Breaks rigid connections associated with the model.</summary>
     public void BreakJoints()
     {
-        foreach (var joint in GetDescendants().OfType<RigidJoint>().ToArray()) joint.Destroy();
+        var parts = GetDescendants().OfType<BasePart>().ToHashSet();
+        foreach (var joint in SurfaceJoints.Container(this).GetDescendants().OfType<RigidJoint>().ToArray())
+            if (joint.IsDescendantOf(this) || joint.Part0 is { } a && parts.Contains(a) || joint.Part1 is { } b && parts.Contains(b))
+                joint.Destroy();
     }
 
     private void DisconnectPrimaryPart()

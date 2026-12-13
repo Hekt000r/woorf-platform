@@ -42,8 +42,10 @@ fast bodies and nearby contacts. Dense connected piles can still be expensive.
 When the local 2011 import is present, run `node woorf.mjs play natural-disasters --release`.
 It can load a new map and teleport the player into a round. Map and disaster
 selection are random. [Local physics limits](docs/physics.md#dense-scenes-in-local-play)
-bound catch-up during collapse. Legacy MakeJoints still creates no surface joints,
-so released structures can fall apart. Full round coverage is pending. See [legacy player data](docs/runtime-compatibility.md),
+bound catch-up during collapse. [Legacy surface joints](docs/physics.md#legacy-surface-joints)
+now connect released map blocks to one another and the island. Reimport older
+projects that lack surface data. Hinges and motors currently hold their initial angles.
+Full round coverage is pending. See [legacy player data](docs/runtime-compatibility.md),
 [movement](docs/pivots.md) and [query limits](docs/backend-apis.md).
 
 [Woorf.slnx](Woorf.slnx) contains the desktop libraries, CLI and executable tests.

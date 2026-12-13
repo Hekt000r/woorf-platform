@@ -224,6 +224,8 @@ internal sealed partial class BackendBindings
     {
         switch (property)
         {
+            case "Active": Push(state, joint.Active); break;
+            case "Enabled": Push(state, joint.Enabled); break;
             case nameof(RigidJoint.Part0): Push(state, joint.Part0); break;
             case nameof(RigidJoint.Part1): Push(state, joint.Part1); break;
             case nameof(RigidJoint.C0): Push(state, joint.C0); break;
@@ -237,6 +239,7 @@ internal sealed partial class BackendBindings
     {
         switch (property)
         {
+            case "Enabled": joint.Enabled = ReadBoolean(state, 3); break;
             case nameof(RigidJoint.Part0): joint.Part0 = ReadJointPart(state); break;
             case nameof(RigidJoint.Part1): joint.Part1 = ReadJointPart(state); break;
             case nameof(RigidJoint.C0): joint.C0 = ReadFrame(state, 3); break;
@@ -245,6 +248,14 @@ internal sealed partial class BackendBindings
         }
         return true;
     }
+
+    internal HashSet<BasePart>? ReadJointCandidates(nint state) => Read(state, 2) switch
+    {
+        null => null,
+        LuaTableValue table => table.Entries.Select(entry => entry.Value as BasePart
+            ?? throw new ArgumentException("Expected an array of parts.")).ToHashSet(),
+        _ => throw new ArgumentException("Expected an array of parts."),
+    };
 
     private BasePart? ReadJointPart(nint state) => Read(state, 3) switch
     {

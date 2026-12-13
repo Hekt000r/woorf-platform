@@ -4,7 +4,7 @@ namespace Woorf.Engine.Networking;
 
 internal sealed record ReplicatedBackendState(IReadOnlyDictionary<string, object> Attributes, string[] Tags,
     object? Value, double Health, double MaxHealth, Instance? Team, Instance? ResolvedValue = null, Instance? ResolvedTeam = null,
-    ToolState? Tool = null, object? PartColor = null, int? TeamColorNumber = null, double PartTransparency = 0)
+    ToolState? Tool = null, object? PartColor = null, int? TeamColorNumber = null, double PartTransparency = 0, ReplicatedJointState? Joint = null)
 {
     internal static ReplicatedBackendState Capture(Instance instance) => new(instance.CaptureAttributes(), instance.GetTags(),
         instance is ValueObject value ? value.Value : null,
@@ -13,7 +13,7 @@ internal sealed record ReplicatedBackendState(IReadOnlyDictionary<string, object
         instance is Player player ? player.Team : null, Tool: ToolState.Capture(instance),
         PartColor: (instance as BasePart)?.ColorOverride,
         TeamColorNumber: instance switch { Team team => team.TeamColor.Number, Player owner => owner.NeutralTeamColor.Number, _ => null },
-        PartTransparency: (instance as BasePart)?.Transparency ?? 0);
+        PartTransparency: (instance as BasePart)?.Transparency ?? 0, Joint: ReplicatedJointState.Capture(instance));
 
     internal void Apply(Instance instance, ReplicatedBackendState? previous, Func<Instance, Instance?> translate)
     {
@@ -39,6 +39,7 @@ internal sealed record ReplicatedBackendState(IReadOnlyDictionary<string, object
             if (previous is null || MaxHealth != previous.MaxHealth) humanoid.MaxHealth = MaxHealth;
             if (previous is null || Health != previous.Health) humanoid.Health = Health;
         }
+        if (instance is RigidJoint joint) Joint?.Resolve(translate).Apply(joint, previous?.Joint);
         if (instance is Tool tool && Tool is { } state) state.Apply(tool, previous?.Tool);
         if (instance is BasePart part)
         {
@@ -59,20 +60,21 @@ internal sealed record ReplicatedBackendState(IReadOnlyDictionary<string, object
     {
         ResolvedValue = Value is Instance reference ? translate(reference) : null,
         ResolvedTeam = Team is null ? null : translate(Team),
+        Joint = Joint?.Resolve(translate),
     };
 
     internal WireBackendState Encode(Func<Instance, int> identify) => new(
         Attributes.ToDictionary(entry => entry.Key, entry => WireValue.Encode(entry.Value, identify)),
         Tags, WireValue.Encode(Value, identify), Health, MaxHealth, Team is null ? 0 : identify(Team), Tool?.Encode(),
-        PartColor is null ? null : WireValue.Encode(PartColor, identify), TeamColorNumber, PartTransparency);
+        PartColor is null ? null : WireValue.Encode(PartColor, identify), TeamColorNumber, PartTransparency, Joint?.Encode(identify));
 }
 
 internal sealed record WireBackendState(Dictionary<string, WireValue> Attributes, string[] Tags,
     WireValue Value, double Health, double MaxHealth, int Team, WireToolState? Tool = null, WireValue? PartColor = null,
-    int? TeamColorNumber = null, double PartTransparency = 0)
+    int? TeamColorNumber = null, double PartTransparency = 0, WireJointState? Joint = null)
 {
     internal ReplicatedBackendState Decode(Func<int, Instance?> find) => new(
         Attributes.ToDictionary(entry => entry.Key, entry => entry.Value.Decode(find)!),
         Tags, Value.Decode(find), Health, MaxHealth, find(Team), Tool: Tool?.Decode(), PartColor: PartColor?.Decode(find),
-        TeamColorNumber: TeamColorNumber, PartTransparency: PartTransparency);
+        TeamColorNumber: TeamColorNumber, PartTransparency: PartTransparency, Joint: Joint?.Decode(find));
 }

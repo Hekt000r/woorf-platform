@@ -14,6 +14,7 @@ internal static class RobloxXmlProperties
         if (element.Name.LocalName == "Ref")
             return new("instance", references.GetValueOrDefault(element.Value.Trim()));
         var guiDefault = instance is GuiInstance gui && gui.HasGuiProperty(name) ? gui.GetGuiProperty(name)
+            : instance is BasePart block && BasePart.IsSurfaceProperty(name) ? block.GetSurface(name)
             : instance is BasePart part && name == "Material" ? part.Material : null;
         object? value = element.Name.LocalName switch
         {

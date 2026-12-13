@@ -74,6 +74,11 @@ properties, and references in `src/instances.json`. The standard project loader
 and browser exporter read this file. Source names and duplicate Roblox siblings
 are preserved. The import validates the generated project without running scripts.
 
+Imported blocks store six SurfaceType values in the optional `surfaces` integer.
+From least to most significant, each four-bit field holds the Roblox enum value
+for Right, Left, Top, Bottom, Back and Front. Missing fields default to Smooth.
+Reimport older places to recover [surface connections](physics.md#legacy-surface-joints).
+
 Read `import-report.json` for skipped services, unsupported properties, and class
 substitutions. Meshes, wedges, and unions become box proxies. Other unsupported
 nested classes become folders so their children remain accessible. The first enabled

@@ -63,17 +63,36 @@ public abstract partial class BasePart : Instance
             FirePropertyChanged(nameof(Reflectance));
         }
     }
-    private readonly Dictionary<string, GuiEnum> surfaces = [];
+    // Six four-bit SurfaceType values in SurfaceJoints.Faces order.
+    internal int SurfaceBits { get; private set; }
+    private static readonly GuiEnum[] SurfaceTypes = GuiEnums.Definitions["SurfaceType"]
+        .Select(name => GuiEnum.From("SurfaceType", name)).ToArray();
 
-    internal static bool IsSurfaceProperty(string property) =>
-        property is "TopSurface" or "BottomSurface" or "LeftSurface" or "RightSurface" or "FrontSurface" or "BackSurface";
+    internal static bool IsSurfaceProperty(string property) => Array.IndexOf(SurfaceJoints.Faces, property) >= 0;
 
-    internal GuiEnum GetSurface(string property) => surfaces.GetValueOrDefault(property) ?? GuiEnum.From("SurfaceType", "Smooth");
+    internal GuiEnum GetSurface(string property) => DecodeSurface(SurfaceBits >> (4 * Array.IndexOf(SurfaceJoints.Faces, property)));
+
+    private static GuiEnum DecodeSurface(int bits) => (bits & 15) switch
+    {
+        <= 8 => SurfaceTypes[bits & 15],
+        10 => SurfaceTypes[^1],
+        _ => throw new InvalidDataException("Invalid SurfaceType value.")
+    };
+
+    internal void ApplySurfaces(int bits)
+    {
+        if (bits == SurfaceBits) return;
+        for (var i = 0; i < SurfaceJoints.Faces.Length; i++)
+            SetSurface(SurfaceJoints.Faces[i], DecodeSurface(bits >> (4 * i)));
+    }
+
     internal void SetSurface(string property, GuiEnum value)
     {
-        if (value.EnumType != "SurfaceType") throw new ArgumentException("Expected Enum.SurfaceType.");
+        if (value.EnumType != "SurfaceType" || value != DecodeSurface(value.Value))
+            throw new ArgumentException("Expected Enum.SurfaceType.");
         if (GetSurface(property) == value) return;
-        surfaces[property] = value;
+        var shift = 4 * Array.IndexOf(SurfaceJoints.Faces, property);
+        SurfaceBits = (SurfaceBits & ~(15 << shift)) | (value.Value << shift);
         FirePropertyChanged(property);
     }
 
@@ -124,7 +143,7 @@ public abstract partial class BasePart : Instance
     /// <summary>Removes joints associated with this part.</summary>
     public void BreakJoints()
     {
-        var root = GetAncestors().LastOrDefault() ?? this;
+        var root = SurfaceJoints.Container(this);
         foreach (var joint in root.GetDescendants().OfType<RigidJoint>()
             .Where(joint => joint.Part0 == this || joint.Part1 == this).ToArray())
             joint.Destroy();
@@ -181,7 +200,7 @@ public abstract partial class BasePart : Instance
 
     /// <inheritdoc/>
     protected override bool HasProperty(string property) =>
-        property is "Position" or "CFrame" or "PivotOffset" or "Size" or "Anchored" or "Locked" or "CanTouch" or "Color" or "BrickColor" or "Reflectance" or "Transparency" or "Material" || IsSurfaceProperty(property) || HasPhysicsProperty(property) || base.HasProperty(property);
+        property is "AssemblyRootPart" or "Position" or "CFrame" or "PivotOffset" or "Size" or "Anchored" or "Locked" or "CanTouch" or "Color" or "BrickColor" or "Reflectance" or "Transparency" or "Material" || IsSurfaceProperty(property) || HasPhysicsProperty(property) || base.HasProperty(property);
 
     /// <inheritdoc/>
     protected override void CopyPropertiesTo(Instance clone)
@@ -198,7 +217,7 @@ public abstract partial class BasePart : Instance
         part.transparency = transparency;
         part.material = material;
         part.NetworkOwner = NetworkOwner;
-        foreach (var (name, value) in surfaces) part.surfaces.Add(name, value);
+        part.SurfaceBits = SurfaceBits;
         CopyPhysicsTo(part);
     }
 }

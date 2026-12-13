@@ -142,7 +142,7 @@ public static class RobloxPlaceImporter
             var children = item.Elements("Item").Select(child => ConvertItem(child, depth + 1)).ToArray();
             instanceCount++;
             if (source is not null) scriptCount++;
-            return new(targetClass, name, ids[item], converted, children, source);
+            return new(targetClass, name, ids[item], converted, children, source, (probe as BasePart)?.SurfaceBits ?? 0);
         }
 
         private Dictionary<string, WireValue> ConvertProperties(Instance probe, string original, XElement[] properties)
@@ -168,6 +168,7 @@ public static class RobloxPlaceImporter
                     var value = originalName == "Disabled" && probe is ScriptInstance
                         ? new WireValue("bool", Boolean: !bool.Parse(property.Value))
                         : ConvertProperty(probe, property, name);
+                    if (value != null && probe is BasePart && BasePart.IsSurfaceProperty(name)) continue;
                     if (value is not null) { converted[name] = value; continue; }
                 }
                 catch (Exception error) when (error is FormatException or ArgumentException or InvalidOperationException or OverflowException or InvalidDataException)

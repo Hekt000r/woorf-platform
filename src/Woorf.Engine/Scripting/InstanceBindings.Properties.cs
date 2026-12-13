@@ -16,8 +16,8 @@ internal sealed partial class InstanceBindings
     private bool IsMethod(Instance instance, string name) =>
         Methods.Contains(name) || name == "clone" ||
         instance is Model && name is ("GetBoundingBox" or "GetExtentsSize" or "MoveTo") ||
-        instance is BasePart or Model && name is ("GetPivot" or "PivotTo" or "MakeJoints" or "BreakJoints") ||
-        instance is BasePart && name is ("SetNetworkOwner" or "GetNetworkOwner") ||
+        instance is BasePart or Model && name is ("GetPivot" or "PivotTo" or "MakeJoints" or "MakeJoint" or "BreakJoints") ||
+        instance is BasePart && name is ("SetNetworkOwner" or "GetNetworkOwner" or "GetJoints" or "GetRootPart" or "GetConnectedParts" or "IsGrounded") ||
         instance == game && name is ("GetService" or "getService" or "service" or "FindService" or "IsLoaded");
 
     private int ReadProperty(nint state, Instance instance)

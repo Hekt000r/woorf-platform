@@ -57,7 +57,7 @@ internal sealed class ReplicaMap : IDisposable
         {
             if (!snapshots.ContainsKey(source)) continue;
             // A visibility change can affect references and automatic model pivots.
-            if (source is not (Model or Player or ValueObject) && !dirty.Contains(source)) continue;
+            if (source is not (Model or Player or ValueObject or RigidJoint) && !dirty.Contains(source)) continue;
             Apply(source);
         }
         foreach (var source in visible.OfType<Player>())

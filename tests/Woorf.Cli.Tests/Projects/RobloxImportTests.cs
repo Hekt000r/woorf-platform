@@ -84,6 +84,7 @@ internal static class RobloxImportTests
                 <Item class="Model" referent="RBX1"><Properties><string name="Name">Arena</string><Ref name="PrimaryPart">RBX2</Ref></Properties>
                   <Item class="Part" referent="RBX2"><Properties><string name="Name">Tile</string><bool name="Anchored">true</bool>
                     <float name="Transparency">0.75</float>
+                    <token name="TopSurface">3</token><token name="FrontSurface">10</token>
                     <Vector3 name="size"><X>40</X><Y>2</Y><Z>30</Z></Vector3>
                     <Vector3 name="size"><X>not-a-number</X><Y>2</Y><Z>30</Z></Vector3>
                     <CoordinateFrame name="CFrame"><X>10</X><Y>2</Y><Z>30</Z><R00>0</R00><R01>0</R01><R02>1</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>-1</R20><R21>0</R21><R22>0</R22></CoordinateFrame>
@@ -114,6 +115,7 @@ internal static class RobloxImportTests
         var workspace = (Workspace)project.Game.Workspace;
         var model = workspace.FindFirstChild("Arena") as Model ?? throw new Exception("Arena model missing.");
         if (workspace.Gravity != 80 || model.PrimaryPart is not Part { Anchored: true } tile ||
+            tile.TopSurface.Name != "Studs" || tile.FrontSurface.Name != "SmoothNoOutlines" ||
             tile.Size.X != 40 || tile.Position.Z != 30 || tile.CFrame.LookVector.X != -1 ||
             model.GetChildren().Count(item => item.Name == "Tile") != 2)
             throw new Exception("Imported geometry, duplicate names, or references did not survive loading.");

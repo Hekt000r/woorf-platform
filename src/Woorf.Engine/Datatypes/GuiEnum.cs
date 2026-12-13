@@ -80,6 +80,7 @@ internal static class GuiEnums
         "KeyCode" => index switch { 0 => 0, 1 => 32, < 28 => 95 + index, < 44 => 1000 + index - 28,
             44 => 8, 55 => 96, 56 => 27, 57 => 39, 58 => 59, 59 => 1017, _ => 48 + index - 45 },
         "FontWeight" => (index + 1) * 100,
+        "SurfaceType" when index == 9 => 10,
         "Material" => MaterialValues[index],
         "Font" when index >= 21 => index == 25 ? 100 : 46 + index - 21,
         "ContextActionPriority" => (index + 1) * 1000,

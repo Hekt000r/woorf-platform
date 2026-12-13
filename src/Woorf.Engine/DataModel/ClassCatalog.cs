@@ -27,7 +27,9 @@ public static class ClassCatalog
         ["Tool"] = "BackpackItem", ["BackpackItem"] = "Model", ["Backpack"] = "Instance", ["StarterGear"] = "Instance",
         ["Workspace"] = "Model", ["Folder"] = "Instance", ["Configuration"] = "Instance",
         ["Camera"] = "PVInstance",
-        ["JointInstance"] = "Instance", ["Weld"] = "JointInstance", ["Snap"] = "JointInstance",
+        ["JointInstance"] = "Instance", ["Weld"] = "JointInstance", ["Snap"] = "JointInstance", ["Glue"] = "JointInstance", ["ManualWeld"] = "JointInstance",
+        ["Rotate"] = "JointInstance", ["RotateP"] = "JointInstance", ["RotateV"] = "JointInstance",
+        ["WeldConstraint"] = "Instance",
         ["TweenService"] = "Instance", ["TweenBase"] = "Instance", ["Tween"] = "TweenBase",
         ["BasePart"] = "PVInstance", ["FormFactorPart"] = "BasePart", ["Part"] = "FormFactorPart", ["SpawnLocation"] = "Part",
         ["LuaSourceContainer"] = "Instance", ["BaseScript"] = "LuaSourceContainer",
@@ -54,7 +56,8 @@ public static class ClassCatalog
     /// <returns>True when direct construction is supported.</returns>
     public static bool IsCreatable(string className) => GuiDefaults.IsCreatable(className) || className is "Folder" or "Model"
         or "Configuration" or "Script" or "LocalScript" or "ModuleScript" or "Part" or "RemoteEvent" or "RemoteFunction" or "Player"
-        or "Tool" or "BindableEvent" or "BindableFunction" or "Humanoid" or "Team" or "Sky" or "Camera" or "Weld" or "Snap"
+        or "Tool" or "BindableEvent" or "BindableFunction" or "Humanoid" or "Team" or "Sky" or "Camera" or "Weld" or "Snap" or "Glue" or "ManualWeld" or "WeldConstraint"
+        or "Rotate" or "RotateP" or "RotateV"
         or "SpawnLocation" or "Message" or "ForceField" or "Sound" or "Trail" or "Beam" or "Attachment" or "Fire"
         or "ParticleEmitter" or "Explosion" or "BodyVelocity"
         or "IntValue" or "NumberValue" or "BoolValue" or "StringValue" or "ObjectValue"
