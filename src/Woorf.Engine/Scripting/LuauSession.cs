@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using System.Text;
+using Woorf.Engine.Audio;
 using Woorf.Engine.DataModel;
 using Woorf.Engine.Scheduling;
 using Woorf.Engine.Networking;
@@ -28,6 +29,7 @@ internal sealed class LuauSession : IDisposable
     private readonly PhysicsWorld? physics;
     private CharacterWorld? characters;
     private readonly NpcWorld? npcs;
+    private readonly SoundPlayback audio;
 
     internal LuauSession(DataModel.DataModel game, IRuntimeClock clock, RuntimeEndpoint? endpoint = null)
     {
@@ -49,9 +51,12 @@ internal sealed class LuauSession : IDisposable
         try { InitializeScheduler(); }
         catch { bindings.Dispose(); CloseNative(); throw; }
         lifecycle = new ScriptLifecycle(game, this, endpoint?.IsClient == true);
+        audio = new SoundPlayback(game, clock is MonotonicClock &&
+            (endpoint is null or { IsClient: true } or { Host: LocalNetworkHost { IsInteractivePreview: true } }));
         if (endpoint?.IsClient != true)
         {
-            physics = new PhysicsWorld((Workspace)game.Workspace, clock.ElapsedSeconds);
+            physics = new PhysicsWorld((Workspace)game.Workspace, clock.ElapsedSeconds,
+                endpoint?.Host is LocalNetworkHost { IsInteractivePreview: true });
             npcs = new NpcWorld(game,physics);
             bindings.AttachCharacters(player => GetCharacters().LoadCharacter(player));
         }
@@ -59,34 +64,39 @@ internal sealed class LuauSession : IDisposable
 
     private void InitializeScheduler()
     {
-        using var stream = typeof(LuauSession).Assembly.GetManifestResourceStream("Woorf.Engine.Scripting.Scheduler.luau")
-            ?? throw new InvalidOperationException("Scheduler resource is missing.");
-        using var reader = new StreamReader(stream, Encoding.UTF8);
-        using var remoteStream = typeof(LuauSession).Assembly.GetManifestResourceStream("Woorf.Engine.Scripting.RemoteFunctions.luau")!;
-        using var remoteReader = new StreamReader(remoteStream, Encoding.UTF8);
-        using var bindableStream = typeof(LuauSession).Assembly.GetManifestResourceStream("Woorf.Engine.Scripting.BindableFunctions.luau")!;
-        using var bindableReader = new StreamReader(bindableStream, Encoding.UTF8);
-        using var actionsStream = typeof(LuauSession).Assembly.GetManifestResourceStream("Woorf.Engine.Scripting.ContextActions.luau")!;
-        using var actionsReader = new StreamReader(actionsStream, Encoding.UTF8);
-        using var backendStream = typeof(LuauSession).Assembly.GetManifestResourceStream("Woorf.Engine.Scripting.BackendTypes.luau")!;
-        using var backendReader = new StreamReader(backendStream, Encoding.UTF8);
-        using var lifecycleStream = typeof(LuauSession).Assembly.GetManifestResourceStream("Woorf.Engine.Scripting.ScriptLifecycle.luau")!;
-        using var lifecycleReader = new StreamReader(lifecycleStream, Encoding.UTF8);
-        using var guiStream = typeof(LuauSession).Assembly.GetManifestResourceStream("Woorf.Engine.Scripting.GuiTypes.luau")!;
-        using var guiReader = new StreamReader(guiStream, Encoding.UTF8);
-        using var tweenStream = typeof(LuauSession).Assembly.GetManifestResourceStream("Woorf.Engine.Scripting.Tweens.luau")!;
-        using var tweenReader = new StreamReader(tweenStream, Encoding.UTF8);
-        var bytes = Encoding.UTF8.GetBytes(reader.ReadToEnd() + "\n" + lifecycleReader.ReadToEnd() + "\n" + remoteReader.ReadToEnd() + "\n" + bindableReader.ReadToEnd() + "\n" + actionsReader.ReadToEnd() + "\n" + backendReader.ReadToEnd()
-            + "\n" + Datatypes.GuiEnums.GetInitializationSource() + "\n" + guiReader.ReadToEnd() + "\n" + tweenReader.ReadToEnd());
+        // Scripts share one chunk. GUI constructors need the generated enums before they run.
+        var source = string.Join("\n",
+            ReadScript("Scheduler"),
+            ReadScript("ScriptLifecycle"),
+            ReadScript("RemoteFunctions"),
+            ReadScript("BindableFunctions"),
+            ReadScript("ContextActions"),
+            ReadScript("BackendTypes"),
+            Datatypes.GuiEnums.GetInitializationSource(),
+            ReadScript("GuiTypes"),
+            ReadScript("Tweens"));
+        var bytes = Encoding.UTF8.GetBytes(source);
         if (woorf_initialize_scheduler(handle, bytes, (nuint)bytes.Length) != 0)
             throw new InvalidOperationException("Could not initialize scheduler.");
+    }
+
+    private static string ReadScript(string name)
+    {
+        var resource = $"Woorf.Engine.Scripting.{name}.luau";
+        using var stream = typeof(LuauSession).Assembly.GetManifestResourceStream(resource)
+            ?? throw new InvalidOperationException($"Missing embedded script {resource}.");
+        using var reader = new StreamReader(stream, Encoding.UTF8);
+        return reader.ReadToEnd();
     }
 
     internal int StartScripts(IEnumerable<Woorf.Engine.Projects.ProjectScript> scripts) => lifecycle.Start(scripts);
     internal int StartClientScripts() => lifecycle.Synchronize();
     internal void StopScript(Instance script) => woorf_stop_script(handle, bindings.GetId(script));
 
-    internal int Drain(IRuntimeClock clock)
+    internal int RunToCompletion(int startupStatus) =>
+        Finish(startupStatus == 0 ? Drain() : startupStatus);
+
+    private int Drain()
     {
         while (true)
         {
@@ -110,17 +120,31 @@ internal sealed class LuauSession : IDisposable
         if (physics is not null && game.FindService("Players") is not null) GetCharacters().Synchronize(now);
         if (lifecycle.HasPending && lifecycle.Synchronize() != 0) { hasLifecycleFailure = true; return -1; }
         npcs?.Synchronize();
-        physics?.Advance(now);
         var run = (RunService)game.GetService("RunService");
-        if (now - lastHeartbeat >= 1d / 60)
+        var elapsed = now - lastHeartbeat;
+        var isFrameDue = elapsed >= 1d / 60;
+        if (isFrameDue)
         {
-            var elapsed = now - lastHeartbeat;
+            bindings.RunRenderSteps(elapsed);
+            run.Stepped.Fire(now, elapsed);
+        }
+        physics?.Advance(now);
+        audio.Advance(now);
+        if (isFrameDue)
+        {
             lastHeartbeat = now;
             run.Heartbeat.Fire(elapsed);
         }
         var next = woorf_step(handle, now);
+        var audioDeadline = audio.Advance(now);
+        if (audioDeadline >= 0) next = next < 0 ? audioDeadline : Math.Min(next, audioDeadline);
         if (lifecycle.HasPending) return now;
-        if (next >= 0 && physics?.HasDynamicBodies == true) next = Math.Min(next, now + PhysicsWorld.FixedStep);
+        if (next >= 0 && physics?.NeedsSimulationTick == true) next = Math.Min(next, now + PhysicsWorld.FixedStep);
+        if (run.Stepped.HasConnections || bindings.HasRenderBindings)
+        {
+            var nextFrame = Math.Max(now + 0.000001, lastHeartbeat + 1d / 60);
+            return next < 0 ? nextFrame : Math.Min(next, nextFrame);
+        }
         return next < 0 && run.Heartbeat.HasConnections ? now + 1d / 60 : next;
     }
     internal bool HasFailed => isDisposed ? hasFinishedFailure : hasLifecycleFailure
@@ -162,6 +186,7 @@ internal sealed class LuauSession : IDisposable
         characters?.Dispose();
         npcs?.Dispose();
         physics?.Dispose();
+        audio.Dispose();
         lifecycle.Dispose();
         bindings.Dispose();
         CloseNative();

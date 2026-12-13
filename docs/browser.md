@@ -4,7 +4,7 @@ The project requires one cross-platform engine with only tiny platform integrati
 shims. Animation state/timing, simulation, character control, camera behavior and
 rendering policy must remain shared C#. A discrepancy between WASM and native must
 be fixed in the shared behavior or adapter contract, not by creating a second
-implementation for one host. See [the architecture requirement](../project.md#cross-platform-architecture-requirement).
+implementation for one host. See [the architecture requirement](architecture.md#cross-platform-architecture-requirement).
 
 The browser target runs the same managed C# DataModel, scheduler, custom physics,
 character controller and official Luau compiler/VM used by the desktop runtime.

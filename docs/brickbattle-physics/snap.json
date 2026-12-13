@@ -1,0 +1,6 @@
+[
+  {"parentGone":true,"hit":true,"joints":0,"anchored":true,"percent":1,"size":"2, 2, 2"},
+  {"parentGone":false,"hit":false,"joints":1,"anchored":true,"percent":1,"size":"2, 2, 20"},
+  {"parentGone":true,"hit":true,"joints":0,"anchored":false,"percent":1,"size":"2, 2, 2"},
+  {"parentGone":false,"hit":true,"joints":1,"anchored":true,"percent":0,"size":"2, 2, 2"}
+]

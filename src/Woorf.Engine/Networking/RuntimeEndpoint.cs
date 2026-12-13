@@ -24,5 +24,5 @@ internal sealed class RuntimeEndpoint : IDisposable
     internal LuauSession Session { get; }
     internal ReplicaMap? Replicas { get; set; }
     internal GuiStartupLifecycle? GuiStartup { get; set; }
-    public void Dispose() { GuiStartup?.Dispose(); Session.Dispose(); }
+    public void Dispose() { GuiStartup?.Dispose(); Replicas?.Dispose(); Session.Dispose(); }
 }

@@ -7,9 +7,11 @@ using Woorf.Graphics;
 internal sealed class WorkspaceScene : IDisposable
 {
     private readonly Instance workspace;
-    private readonly Dictionary<BasePart, int> slots = [];
+    private Dictionary<BasePart, int> slots = [], rebuildSlots = [];
     private readonly HashSet<BasePart> dirty = [];
+    private readonly HashSet<BasePart> parts = [];
     private RenderItem[] items = [];
+    private bool hasScanned;
     private bool isHierarchyDirty = true;
     private BasePart? hiddenPart;
     internal long FullScans { get; private set; }
@@ -23,8 +25,24 @@ internal sealed class WorkspaceScene : IDisposable
 
     private void OnMutation(Instance instance, string property)
     {
-        if (property == "Parent") isHierarchyDirty = true;
-        else if (instance is BasePart part && part != hiddenPart && property is "CFrame" or "Size" or "Anchored" or "Shape" or "Color" or "Attributes") dirty.Add(part);
+        if (property == "Parent")
+        {
+            if (instance is Humanoid) isHierarchyDirty = true;
+            if (instance is BasePart movedPart) MarkMoved(movedPart);
+            foreach (var descendant in instance.GetDescendants().OfType<BasePart>()) MarkMoved(descendant);
+        }
+        else if (instance is Model && property is "PrimaryPart" or "Attributes"
+            || property == "Name" && instance is BasePart { Parent: Model model } && model.GetAttribute("WoorfCharacter") is true)
+            isHierarchyDirty = true;
+        else if (instance is BasePart part && property is "CFrame" or "Size" or "Anchored" or "Shape" or "Color" or "Attributes" or "Transparency") dirty.Add(part);
+    }
+
+    private void MarkMoved(BasePart part)
+    {
+        if (part.IsDescendantOf(workspace)) parts.Add(part);
+        else parts.Remove(part);
+        isHierarchyDirty = true;
+        dirty.Add(part);
     }
 
     internal void SetHiddenPart(BasePart? part)
@@ -58,26 +76,40 @@ internal sealed class WorkspaceScene : IDisposable
 
     private RenderItem[] Rebuild()
     {
-        FullScans++;
+        if (!hasScanned)
+        {
+            parts.UnionWith(workspace.GetDescendants().OfType<BasePart>());
+            hasScanned = true;
+            FullScans++;
+        }
         var next = new List<RenderItem>();
-        slots.Clear();
-        foreach (var part in workspace.GetDescendants().OfType<BasePart>())
+        rebuildSlots.Clear();
+        foreach (var part in parts)
         {
             if (part == hiddenPart || hiddenCharacter is not null && part.IsDescendantOf(hiddenCharacter)) continue;
-            if (part.Parent is Model model && (part.Name=="HumanoidRootPart" && model.GetAttribute("WoorfCharacter") is true
-                || model.PrimaryPart==part && model.GetChildren().OfType<Humanoid>().FirstOrDefault() is not null)) continue;
-            var item = CapturePart(part);
-            slots.Add(part, item is null ? -1 : next.Count);
+            if (IsCharacterRoot(part)) continue;
+            RenderItem? item = !dirty.Contains(part) && slots.TryGetValue(part, out var previousIndex)
+                ? previousIndex < 0 ? null : items[previousIndex]
+                : CapturePart(part);
+            rebuildSlots.Add(part, item is null ? -1 : next.Count);
             if (item is not null) next.Add(item.Value);
         }
         items = next.ToArray();
+        (slots, rebuildSlots) = (rebuildSlots, slots);
+        rebuildSlots.Clear();
         dirty.Clear(); isHierarchyDirty = false;
         return items;
     }
 
+    private static bool IsCharacterRoot(BasePart part) => part.Parent is Model model
+        && (part.Name == "HumanoidRootPart" && model.GetAttribute("WoorfCharacter") is true
+            || model.PrimaryPart == part && model.GetChildren().Any(child => child is Humanoid));
+
     private RenderItem? CapturePart(BasePart part)
     {
         CapturedParts++;
+        var opacity = (float)(1 - part.Transparency);
+        if (opacity == 0) return null;
         var frame = part.CFrame;
         var position = frame.Position; var right = frame.RightVector; var up = frame.UpVector; var back = frame.ZVector;
         var transform = new Matrix4x4(right.X, right.Y, right.Z, 0, up.X, up.Y, up.Z, 0,
@@ -95,7 +127,7 @@ internal sealed class WorkspaceScene : IDisposable
             if (float.IsFinite(custom.R) && float.IsFinite(custom.G) && float.IsFinite(custom.B))
                 color = Vector3.Clamp(new(custom.R, custom.G, custom.B), Vector3.Zero, Vector3.One);
         }
-        return new(isSphere ? MeshShape.Sphere : MeshShape.Box, transform, color);
+        return new(isSphere ? MeshShape.Sphere : MeshShape.Box, transform, color) { Opacity = opacity };
     }
 
     private static bool IsFinite(Matrix4x4 m) =>

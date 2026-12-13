@@ -196,6 +196,11 @@ function spawn(callback)
     tasks.defer(callback)
 end
 
+function delay(duration, callback)
+    assert(type(callback) == "function", "Expected function")
+    tasks.delay(math.max(getDuration(duration), 1 / 30), callback)
+end
+
 function wait(duration)
     local elapsed = tasks.wait(math.max(getDuration(duration), 1 / 30))
     return elapsed, clock()

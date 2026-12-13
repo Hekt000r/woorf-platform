@@ -1,6 +1,7 @@
 import { dotnet } from './_framework/dotnet.js';
 import { createRenderer } from './renderer.js';
 import { createGuiRenderer } from './gui.js';
+import { readFrame } from './frame.js';
 
 const status = document.getElementById('status');
 try {
@@ -13,7 +14,8 @@ try {
     const renderGui = createGuiRenderer(document.getElementById('gui'));
     const keys = new Set();
     const axis = (positive, negative) => Number(keys.has(positive)) - Number(keys.has(negative));
-    const inputKey = code => /^Key[A-Z]$/.test(code) ? code.slice(3) : code==='Space'?'Space':null;
+    const inputKey = code => /^Key[A-Z]$/.test(code) ? code.slice(3)
+        : /^Digit[0-9]$/.test(code) ? code.slice(5) : code === 'Space' ? 'Space' : null;
     window.addEventListener('keydown', event => {
         const isCoreKey = ['Escape', 'Tab', 'F9'].includes(event.code)
             || (event.shiftKey && ['F3', 'F4'].includes(event.code));
@@ -96,8 +98,9 @@ try {
         start ??= time;
         try {
             pollGamepad();
-            canvas.width = innerWidth; canvas.height = innerHeight;
-            const scene = JSON.parse(app.Frame((time-start)/1000, axis('KeyW','KeyS'), axis('KeyD','KeyA'), keys.has('Space'), keys.has('KeyR'), axis('ArrowLeft','ArrowRight'), axis('ArrowUp','ArrowDown'), canvas.width, canvas.height));
+            if (canvas.width !== innerWidth) canvas.width = innerWidth;
+            if (canvas.height !== innerHeight) canvas.height = innerHeight;
+            const scene = readFrame(app, (time-start)/1000, axis('KeyW','KeyS'), axis('KeyD','KeyA'), keys.has('Space'), keys.has('KeyR'), axis('ArrowLeft','ArrowRight'), axis('ArrowUp','ArrowDown'), canvas.width, canvas.height);
             render(scene.scene);
             renderGui(scene.gui,canvas.width,canvas.height);
             status.textContent = 'WASD walk · Space jump · Right-drag look · Scroll zoom · R reset';

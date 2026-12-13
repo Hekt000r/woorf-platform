@@ -1,5 +1,6 @@
 namespace Woorf.Engine.Events;
 
+/// <summary>Removable subscription to a script signal.</summary>
 public sealed class ScriptConnection
 {
     private ScriptSignal? signal;
@@ -14,9 +15,12 @@ public sealed class ScriptConnection
         Connected = true;
     }
 
+    /// <summary>Whether the handler is still eligible to run.</summary>
     public bool Connected { get; private set; }
+    /// <summary>Raised once after detaching and releasing the handler.</summary>
     public event Action? Disconnected;
 
+    /// <summary>Detaches the handler, ignoring repeated calls.</summary>
     public void Disconnect()
     {
         if (!Connected) return;

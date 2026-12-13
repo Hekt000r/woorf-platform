@@ -4,8 +4,13 @@ using GameDataModel = Woorf.Engine.DataModel.DataModel;
 
 namespace Woorf.Engine.Projects;
 
+/// <summary>Builds a game hierarchy from a filesystem project without executing scripts.</summary>
 public static class ProjectLoader
 {
+    /// <summary>Loads the manifest, service directories and optional instance graph.</summary>
+    /// <param name="directory">Directory containing <c>woorf.project.json</c>.</param>
+    /// <returns>A fresh graph with scripts ordered by ordinal file path.</returns>
+    /// <exception cref="InvalidDataException">The manifest or hierarchy is invalid, contains linked paths or escapes the project.</exception>
     public static LoadedProject Load(string directory)
     {
         var projectPath = Path.TrimEndingDirectorySeparator(Path.GetFullPath(directory));

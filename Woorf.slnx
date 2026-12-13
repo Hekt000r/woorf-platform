@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Woorf.Cli/Woorf.Cli.csproj" />
+    <Project Path="src/Woorf.Engine/Woorf.Engine.csproj" />
+    <Project Path="src/Woorf.Graphics/Woorf.Graphics.csproj" />
+    <Project Path="src/Woorf.Presentation/Woorf.Presentation.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Woorf.Cli.Tests/Woorf.Cli.Tests.csproj" />
+  </Folder>
+</Solution>

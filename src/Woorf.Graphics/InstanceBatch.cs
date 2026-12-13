@@ -3,16 +3,23 @@ using System.Runtime.InteropServices;
 
 namespace Woorf.Graphics;
 
+/// <summary>Reusable packed transform, normal and appearance data for one mesh shape.</summary>
 public sealed class InstanceBatch
 {
+    /// <summary>Stride of one packed instance measured in floats.</summary>
     public const int FloatsPerInstance = 28;
     private float[] data = new float[32 * FloatsPerInstance];
     private RenderItem[] previous = new RenderItem[32];
     private int previousCount;
+    /// <summary>Number of active instances in the current frame.</summary>
     public int Count { get; private set; }
+    /// <summary>Reusable storage. Only Count times FloatsPerInstance values are active.</summary>
     public float[] Data => data;
+    /// <summary>Starts a new frame without discarding allocated storage.</summary>
     public void Begin() { previousCount = Count; Count = 0; }
 
+    /// <summary>Packs the next render item and grows storage as needed.</summary>
+    /// <param name="item">Geometry, transform and appearance to append.</param>
     public void Append(RenderItem item)
     {
         if (Count == previous.Length)

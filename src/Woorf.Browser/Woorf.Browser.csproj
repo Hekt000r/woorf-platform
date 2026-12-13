@@ -1,19 +1,21 @@
 <Project Sdk="Microsoft.NET.Sdk.WebAssembly">
   <PropertyGroup>
-    <TargetFramework>net9.0</TargetFramework>
     <RuntimeIdentifier>browser-wasm</RuntimeIdentifier>
     <OutputType>Exe</OutputType>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-    <ImplicitUsings>enable</ImplicitUsings>
-    <Nullable>enable</Nullable>
     <WasmMainJSPath>wwwroot/main.js</WasmMainJSPath>
     <WasmBuildNative>true</WasmBuildNative>
     <WasmEnableExceptionHandling>true</WasmEnableExceptionHandling>
     <WasmEmitSymbolMap>true</WasmEmitSymbolMap>
-    <PublishTrimmed>false</PublishTrimmed>
+    <RunAOTCompilation Condition="'$(Configuration)' == 'Release'">true</RunAOTCompilation>
+    <PublishTrimmed Condition="'$(RunAOTCompilation)' != 'true'">false</PublishTrimmed>
+    <PublishTrimmed Condition="'$(RunAOTCompilation)' == 'true'">true</PublishTrimmed>
+    <TrimMode>partial</TrimMode>
+    <RestoreAdditionalProjectSources Condition="'$(RunAOTCompilation)' == 'true'">$(RestoreAdditionalProjectSources);https://api.nuget.org/v3/index.json</RestoreAdditionalProjectSources>
     <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
   </PropertyGroup>
   <ItemGroup>
+    <TrimmerRootAssembly Include="Woorf.Browser;Woorf.Engine;Woorf.Presentation;Woorf.Graphics" />
     <ProjectReference Include="../Woorf.Engine/Woorf.Engine.csproj" />
     <ProjectReference Include="../Woorf.Graphics/Woorf.Graphics.csproj" />
     <ProjectReference Include="../Woorf.Presentation/Woorf.Presentation.csproj" />

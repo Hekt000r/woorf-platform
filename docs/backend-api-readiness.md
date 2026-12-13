@@ -135,7 +135,7 @@ not a port of an actual game or a coverage denominator.
    full-game delivery paths.
 
 Evidence: [bindings](../src/Woorf.Engine/Scripting/NetworkBindings.cs),
-[RemoteFunction](../src/Woorf.Engine/DataModel/RemoteFunction.cs),
+[RemoteFunction](../src/Woorf.Engine/DataModel/Messaging/RemoteFunction.cs),
 [client startup](../src/Woorf.Engine/Networking/ClientStartup.cs),
 [class catalog](../src/Woorf.Engine/DataModel/ClassCatalog.cs),
 [scheduler conventions](scheduler.md), and [socket limits](socket-transport.md).

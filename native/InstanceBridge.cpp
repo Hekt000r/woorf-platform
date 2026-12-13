@@ -70,7 +70,8 @@ WOORF_EXPORT void woorf_push_method(lua_State* state, const char* operation)
         return;
     }
     const std::string name(operation);
-    if (name == "TweenCreate" || name == "TweenGetValue" || name == "TweenPlay" || name == "TweenPause" || name == "TweenCancel")
+    if (name == "FindPartOnRay" || name == "FindPartsInRegion3" ||
+        name == "TweenCreate" || name == "TweenGetValue" || name == "TweenPlay" || name == "TweenPause" || name == "TweenCancel")
     {
         lua_getglobal(state, ("_woorf_" + name).c_str());
         return;

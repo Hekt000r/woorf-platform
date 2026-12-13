@@ -242,3 +242,21 @@ _woorf_gui_metatable(10, {
     end,
 })
 Rect = table.freeze({new = rectangle})
+
+_woorf_gui_metatable(11, {
+    __type = "NumberRange", __metatable = "The metatable is locked",
+    __eq = function(a, b) return equals(11, a, b) end,
+    __index = function(value, key)
+        local min, max = values(value, 11)
+        if key == "Min" then return min end
+        if key == "Max" then return max end
+        error("Unknown NumberRange member " .. tostring(key), 2)
+    end,
+})
+NumberRange = table.freeze({new = function(min, max)
+    max = if max == nil then min else max
+    local maxFloat = 3.4028234663852886e38
+    assert(type(min) == "number" and type(max) == "number"
+        and -maxFloat <= min and min <= max and max <= maxFloat, "Expected finite, ordered NumberRange endpoints")
+    return construct(11, min, max)
+end})

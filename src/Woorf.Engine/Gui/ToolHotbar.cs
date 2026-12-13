@@ -3,6 +3,10 @@ using Woorf.Engine.Datatypes;
 
 namespace Woorf.Engine.Gui;
 
+/// <summary>Tracks inventory slots and routes selection and use to the owning host.</summary>
+/// <param name="player">Owner of the inventory.</param>
+/// <param name="toggle">Callback for equipping or stowing a tool.</param>
+/// <param name="use">Callback receiving true on use and false on release.</param>
 public sealed class ToolHotbar(Player player, Action<Tool> toggle, Action<bool> use)
 {
     private readonly List<Tool> tools = [];
@@ -10,6 +14,9 @@ public sealed class ToolHotbar(Player player, Action<Tool> toggle, Action<bool> 
     private int pressedSlot = -1;
     private bool wasDown, isUsing;
 
+    /// <summary>Toggles the selected slot for digits one through nine and zero for slot ten.</summary>
+    /// <param name="key">Single digit representing the slot.</param>
+    /// <returns>True if a populated slot was selected.</returns>
     public bool KeyDown(string key)
     {
         if (key.Length != 1 || key[0] is < '0' or > '9') return false;
@@ -20,8 +27,17 @@ public sealed class ToolHotbar(Player player, Action<Tool> toggle, Action<bool> 
         return true;
     }
 
+    /// <summary>Tests the pointer against the most recently enumerated slot rectangles.</summary>
+    /// <param name="x">Horizontal pixel coordinate.</param>
+    /// <param name="y">Vertical pixel coordinate.</param>
+    /// <returns>True if a slot contains the point.</returns>
     public bool Hit(float x, float y) => Array.Exists(slots, slot => slot.Contains(x, y));
 
+    /// <summary>Tracks press and release on the same slot and cancels active use when input becomes blocked.</summary>
+    /// <param name="x">Horizontal pixel coordinate.</param>
+    /// <param name="y">Vertical pixel coordinate.</param>
+    /// <param name="isDown">Primary button state.</param>
+    /// <param name="isBlocked">Whether a higher layer owns the input.</param>
     public void Pointer(float x, float y, bool isDown, bool isBlocked)
     {
         var slot = Array.FindIndex(slots, bounds => bounds.Contains(x, y));
@@ -44,6 +60,11 @@ public sealed class ToolHotbar(Player player, Action<Tool> toggle, Action<bool> 
         wasDown = isDown;
     }
 
+    /// <summary>Yields up to ten inventory slots and updates hit geometry as the sequence is consumed.</summary>
+    /// <param name="width">Viewport width in pixels.</param>
+    /// <param name="height">Viewport height in pixels.</param>
+    /// <param name="isVisible">Whether slots should be drawn.</param>
+    /// <returns>Deferred slot commands, empty when hidden.</returns>
     public IEnumerable<GuiDrawCommand> Capture(int width, int height, bool isVisible)
     {
         Refresh();

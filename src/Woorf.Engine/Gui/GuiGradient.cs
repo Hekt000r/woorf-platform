@@ -3,8 +3,16 @@ using Woorf.Engine.Datatypes;
 
 namespace Woorf.Engine.Gui;
 
+/// <summary>Position, tint and opacity at one point along a gradient.</summary>
+/// <param name="Time">Normalized position along the gradient.</param>
+/// <param name="Color">Tint or sample color.</param>
+/// <param name="Opacity">Alpha from transparent zero to opaque one.</param>
 public sealed record GuiGradientStop(float Time, Color3 Color, float Opacity);
 
+/// <summary>Directed GUI gradient with interpolated color and opacity stops.</summary>
+/// <param name="Start">Start point of the gradient.</param>
+/// <param name="End">End point of the gradient.</param>
+/// <param name="Stops">Ordered samples along the gradient.</param>
 public sealed record GuiGradient(Vector2 Start, Vector2 End, GuiGradientStop[] Stops)
 {
     internal static GuiGradient Create(GuiInstance gradient, GuiRect bounds)

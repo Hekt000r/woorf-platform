@@ -6,18 +6,30 @@ export function createRenderer(canvas, meshes, shaders) {
     const geometry = meshes.map(mesh => createMesh(gl, mesh, shaders.stride));
     const sky = createSky(gl, shaders.sky);
     const camera = gl.getUniformLocation(program,'viewProjection'), eye = gl.getUniformLocation(program,'eye');
+    const opacity = gl.getUniformLocation(program, 'opacity');
     gl.enable(gl.DEPTH_TEST); gl.enable(gl.CULL_FACE);
+    const draw = (mesh, batch) => {
+        if (!batch.count) return;
+        gl.bindVertexArray(mesh.vao); gl.bindBuffer(gl.ARRAY_BUFFER,mesh.instances);
+        gl.bufferData(gl.ARRAY_BUFFER,batch.data instanceof Float32Array ? batch.data : new Float32Array(batch.data),gl.STREAM_DRAW);
+        gl.drawElementsInstanced(gl.TRIANGLES,mesh.count,gl.UNSIGNED_INT,0,batch.count);
+    };
     return scene => {
         gl.viewport(0,0,canvas.width,canvas.height);
         gl.clearColor(...scene.clear,1); gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
         if (scene.sky) sky(scene.sky);
         gl.useProgram(program); gl.uniformMatrix4fv(camera,false,scene.camera); gl.uniform3fv(eye,scene.eye);
-        for (let index=0;index<geometry.length;index++) {
-            const mesh = geometry[index], batch = scene.batches[index];
-            if (!batch.count) continue;
-            gl.bindVertexArray(mesh.vao); gl.bindBuffer(gl.ARRAY_BUFFER,mesh.instances);
-            gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(batch.data),gl.STREAM_DRAW);
-            gl.drawElementsInstanced(gl.TRIANGLES,mesh.count,gl.UNSIGNED_INT,0,batch.count);
+        gl.uniform1f(opacity, 1);
+        for (let index=0;index<geometry.length;index++) draw(geometry[index], scene.batches[index]);
+        if (scene.transparent?.length) {
+            gl.enable(gl.BLEND);
+            gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+            gl.depthMask(false);
+            for (const item of scene.transparent) {
+                gl.uniform1f(opacity, item.opacity);
+                draw(geometry[item.mesh], item.batch);
+            }
+            gl.depthMask(true); gl.disable(gl.BLEND);
         }
         gl.bindVertexArray(null);
         const error = gl.getError();

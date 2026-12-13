@@ -3,6 +3,7 @@ using System.Runtime.InteropServices;
 
 namespace Woorf.Graphics.Platform;
 
+/// <summary>Thread-affine Windows window and OpenGL context with buffered device input.</summary>
 public sealed class OpenGlWindow : IDisposable
 {
     private readonly string className = "Woorf-" + Guid.NewGuid().ToString("N");
@@ -12,11 +13,17 @@ public sealed class OpenGlWindow : IDisposable
     private bool isRegistered, isDisposed, shouldClose;
     private float pointerX = -1, pointerY = -1, wheel;
     private bool isPointerDown;
+    private bool pointerPressed;
     private readonly System.Text.StringBuilder textInput = new();
     private readonly List<WindowKeyInput> keyInput = [];
     [UnmanagedFunctionPointer(CallingConvention.Winapi)]
     private delegate nint CreateContext(nint dc, nint shared, int[] attributes);
 
+    /// <summary>Creates a window and graphics context on the calling thread.</summary>
+    /// <param name="title">Window caption.</param>
+    /// <param name="width">Client width in pixels.</param>
+    /// <param name="height">Client height in pixels.</param>
+    /// <param name="isVisible">Whether to show the window.</param>
     public OpenGlWindow(string title, int width = 960, int height = 640, bool isVisible = true)
     {
         if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("The initial OpenGL window backend requires Windows.");
@@ -60,6 +67,9 @@ public sealed class OpenGlWindow : IDisposable
         MakeCurrent();
     }
 
+    /// <summary>Resolves an OpenGL function address in the active context.</summary>
+    /// <param name="name">OpenGL procedure name.</param>
+    /// <returns>Native function address.</returns>
     public nint GetProcedureAddress(string name)
     {
         AssertThread();
@@ -67,12 +77,17 @@ public sealed class OpenGlWindow : IDisposable
         if (address is 0 or 1 or 2 or 3 or -1) throw new NotSupportedException("OpenGL entry point unavailable: " + name);
         return address;
     }
+    /// <summary>Reads the client area dimensions in pixels.</summary>
+    /// <returns>Client width and height.</returns>
     public (int Width, int Height) GetSize()
     {
         AssertThread();
         if (!Win32.GetClientRect(window, out var rectangle)) throw new Win32Exception();
         return (rectangle.Right, rectangle.Bottom);
     }
+    /// <summary>Pumps pending window messages and reports whether the window remains open.</summary>
+    /// <param name="escapeClosesWindow">Whether Escape requests shutdown.</param>
+    /// <returns>False when closing.</returns>
     public bool PollEvents(bool escapeClosesWindow = true)
     {
         AssertThread();
@@ -83,19 +98,30 @@ public sealed class OpenGlWindow : IDisposable
         if (escapeClosesWindow && IsKeyDown(0x1B)) shouldClose = true;
         return !shouldClose;
     }
+    /// <summary>Tests a Windows virtual key against current input state.</summary>
+    /// <param name="key">Virtual key code.</param>
+    /// <returns>Whether the key is held.</returns>
     public bool IsKeyDown(int key) => Win32.GetForegroundWindow() == window && (Win32.GetAsyncKeyState(key) & 0x8000) != 0;
+    /// <summary>Reads the pointer and consumes accumulated wheel and text input.</summary>
+    /// <returns>Pointer state since the previous read.</returns>
     public WindowPointerInput ReadPointerInput()
     {
         AssertThread();
         var isFocused = Win32.GetForegroundWindow() == window;
+        var isDown = isFocused && (isPointerDown || pointerPressed);
+        pointerPressed = false;
         var result = new WindowPointerInput(isFocused ? pointerX : -1, isFocused ? pointerY : -1,
-            isFocused && isPointerDown, isFocused ? wheel : 0, isFocused ? textInput.ToString() : "", isFocused);
+            isDown, isFocused ? wheel : 0, isFocused ? textInput.ToString() : "", isFocused);
         wheel = 0; textInput.Clear(); return result;
     }
     private Win32.Point? cameraAnchor;
     private Win32.Point cameraLockPoint;
     private bool wasCentered;
 
+    /// <summary>Samples camera motion while managing pointer capture and centering.</summary>
+    /// <param name="shouldCapture">Whether to capture mouse motion.</param>
+    /// <param name="shouldCenter">Whether to center the cursor.</param>
+    /// <returns>Relative movement in pixels.</returns>
     public (int X, int Y) ReadCameraMotion(bool shouldCapture, bool shouldCenter)
     {
         if (!shouldCapture || Win32.GetForegroundWindow() != window)
@@ -123,27 +149,37 @@ public sealed class OpenGlWindow : IDisposable
         return motion;
     }
 
+    /// <summary>Samples gamepad button bits and analog trigger levels.</summary>
+    /// <returns>Button mask and left and right trigger samples.</returns>
     public (ushort Buttons, byte LeftTrigger, byte RightTrigger) ReadGamepad()
     {
         if (Win32.GetForegroundWindow() != window || Win32.XInputGetState(0, out var state) != 0) return default;
         return (state.Buttons, state.LeftTrigger, state.RightTrigger);
     }
 
+    /// <summary>Drains queued key presses with their modifier state.</summary>
+    /// <returns>Buffered key events in arrival order.</returns>
     public WindowKeyInput[] ReadKeyInput()
     {
         AssertThread(); var result = keyInput.ToArray(); keyInput.Clear(); return result;
     }
+    /// <summary>Moves the desktop window to the supplied screen coordinates.</summary>
+    /// <param name="x">Screen X in pixels.</param>
+    /// <param name="y">Screen Y in pixels.</param>
     public void SetPosition(int x, int y)
     {
         AssertThread();
         if (!Win32.SetWindowPos(window, 0, x, y, 0, 0, 0x1 | 0x4)) throw new Win32Exception();
     }
+    /// <summary>Binds this window's rendering context to its owning thread.</summary>
     public void MakeCurrent()
     {
         AssertThread();
         if (!Win32.wglMakeCurrent(dc, context)) throw new InvalidOperationException("Could not activate OpenGL context.");
     }
+    /// <summary>Swaps the front and back buffers.</summary>
     public void Present() { AssertThread(); if (!Win32.SwapBuffers(dc)) throw new Win32Exception(); }
+    /// <summary>Switches between the host cursor and the game-drawn pointer.</summary>
     public bool UseGameCursor { get; set; }
 
     private nint ProcessMessage(nint handle, uint message, nuint wparam, nint lparam)
@@ -154,10 +190,10 @@ public sealed class OpenGlWindow : IDisposable
             return 1;
         }
         if (message == 0x10) { shouldClose = true; return 0; }
-        if (message is 0x200 or 0x201 or 0x202)
+        if (message is 0x200 or 0x201 or 0x202 or 0x203)
         {
             pointerX = (short)((long)lparam & 0xFFFF); pointerY = (short)(((long)lparam >> 16) & 0xFFFF);
-            if (message == 0x201) isPointerDown = true;
+            if (message is 0x201 or 0x203) { isPointerDown = true; pointerPressed = true; }
             if (message == 0x202) isPointerDown = false;
         }
         if (message == 0x20A) wheel += (short)((wparam >> 16) & 0xFFFF) / 120f;
@@ -177,6 +213,7 @@ public sealed class OpenGlWindow : IDisposable
         ObjectDisposedException.ThrowIf(isDisposed, this);
         if (Environment.CurrentManagedThreadId != threadId) throw new InvalidOperationException("OpenGL window access requires its creating thread.");
     }
+    /// <summary>Destroys the rendering context and native window.</summary>
     public void Dispose()
     {
         if (isDisposed) return;
@@ -190,5 +227,15 @@ public sealed class OpenGlWindow : IDisposable
     }
 }
 
+/// <summary>Pointer sample including accumulated text input and focus state.</summary>
+/// <param name="X">Horizontal component.</param>
+/// <param name="Y">Vertical component.</param>
+/// <param name="IsDown">Primary button state.</param>
+/// <param name="Wheel">Accumulated wheel movement.</param>
+/// <param name="Text">Text accumulated since the previous read.</param>
+/// <param name="IsFocused">Whether the window has input focus.</param>
 public readonly record struct WindowPointerInput(float X, float Y, bool IsDown, float Wheel, string Text, bool IsFocused);
+/// <summary>Window key event preserving Shift state at input time.</summary>
+/// <param name="Key">Logical key name.</param>
+/// <param name="IsShiftDown">Shift state when the key was pressed.</param>
 public readonly record struct WindowKeyInput(string Key, bool IsShiftDown);

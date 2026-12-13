@@ -14,7 +14,9 @@ The C# graph is authoritative. Native Luau userdata hold object identifiers and 
 | Model bounds | `GetBoundingBox`, `GetExtentsSize`; pivot-oriented bounds of descendant Parts; see [bounds](bounds.md) |
 | Pivots | Part `PivotOffset`, Part/Model `GetPivot` and `PivotTo`, Model `PrimaryPart`/`WorldPivot`, nested movement; see [pivots](pivots.md) |
 | Part properties | Synchronized `CFrame`/`Position`, `Size`, `Anchored`, size bounds, change signals, cloning; server-side box and sphere physics, velocities, collision/material properties |
-| Instance properties | `Name`, `Parent`, `Archivable`; read-only `ClassName`; Script/LocalScript Enabled, Disabled and RunContext subset |
+| Instance properties | `Name`, `Parent`, `Archivable`, read-only `ClassName` and its alias `className`, Script/LocalScript Enabled, Disabled and RunContext subset |
+| Legacy hierarchy | `children()` returns direct children like `GetChildren()`. `Remove()` and `remove()` detach the instance and each descendant. They remain reusable and keep their connections. |
+| Legacy player numbers | On the server, `Player.DataReady` is immediately true. `LoadNumber` returns zero for missing keys. `SaveNumber` stores finite numbers per player across respawns. Both accept lower-camel-case aliases. Data lasts only for that Player instance. Clients see false and cannot load or save. |
 | Classification | `IsA` follows the supported class inheritance chain; `tostring` returns the name |
 | Enumeration | `GetChildren`, `GetDescendants` return independent arrays of Instance references |
 | Search | `FindFirstChild` with optional recursive search, `FindFirstChildOfClass`, `FindFirstChildWhichIsA`; `FindFirstAncestor`, `FindFirstAncestorOfClass`, `FindFirstAncestorWhichIsA` |

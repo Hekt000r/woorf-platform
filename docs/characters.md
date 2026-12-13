@@ -42,7 +42,9 @@ fully compatible Roblox avatar rig.
 
 Players expose Character and character-added/removing signals. The character model
 contains a Humanoid and a HumanoidRootPart, with PrimaryPart pointing to that root.
-The first collider is an upright 2-by-4-by-2 stud box. Root transforms are supplied
+Invisible, anchored Head and Torso parts follow the root for legacy scripts.
+They do not collide or fire touches. Setting their velocity does not propel the root.
+The collider is an upright 2-by-5-by-2 stud box. Root transforms are supplied
 by the authoritative custom physics simulation.
 
 Humanoid.Move accepts a finite world-space horizontal direction and caps its length

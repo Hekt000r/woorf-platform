@@ -4,6 +4,9 @@ using Woorf.Engine.Scheduling;
 
 namespace Woorf.Engine.Networking;
 
+/// <summary>Runs isolated server and client sessions on a shared clock in one process.</summary>
+/// <remarks>Call <see cref="Start"/> before <see cref="ConnectClient"/>. Use <see cref="Pump"/> for a single tick
+/// or <see cref="RunUntilIdle"/> for a finite workload. Disposal runs shutdown callbacks.</remarks>
 public sealed partial class LocalNetworkHost : IDisposable, IRuntimeHost
 {
     private readonly LoadedProject project;
@@ -16,6 +19,9 @@ public sealed partial class LocalNetworkHost : IDisposable, IRuntimeHost
     private int nextPlayerId;
     private readonly Queue<Player> disconnects = [];
 
+    /// <summary>Creates an idle host. Start the server before connecting clients.</summary>
+    /// <param name="project">Server graph and scripts.</param>
+    /// <param name="clock">Time source shared by all endpoints.</param>
     public LocalNetworkHost(LoadedProject project, IRuntimeClock clock)
         : this(project, 0, clock) { }
 
@@ -36,7 +42,7 @@ public sealed partial class LocalNetworkHost : IDisposable, IRuntimeHost
         if (status != 0) return status;
         var players = (Players)project.Game.GetService("Players");
         var connected = Enumerable.Range(1, clientCount).Select(_ => CreatePlayer()).ToArray();
-        foreach (var player in connected) player.Parent = players;
+        foreach (var player in connected) players.Join(player);
         foreach (var player in connected)
             if (StartClient(player) != 0) return 1;
         return Drain();
@@ -122,6 +128,7 @@ public sealed partial class LocalNetworkHost : IDisposable, IRuntimeHost
         }
     }
 
+    /// <summary>Shuts down all endpoints and records failures observed during cleanup.</summary>
     public void Dispose()
     {
         if (isDisposed) return;

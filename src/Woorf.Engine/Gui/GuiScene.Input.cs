@@ -12,14 +12,15 @@ public sealed partial class GuiScene
     private Vector2 dragOrigin;
     private UDim2 dragPosition;
 
+    /// <summary>Routes a pointer sample against the most recently captured hit targets.</summary>
+    /// <param name="x">Horizontal pixel coordinate.</param>
+    /// <param name="y">Vertical pixel coordinate.</param>
+    /// <param name="isDown">Primary button state.</param>
+    /// <param name="wheel">Wheel movement since the previous sample.</param>
+    /// <returns>Whether the GUI consumed the pointer.</returns>
     public bool Pointer(float x, float y, bool isDown, float wheel = 0)
     {
-        var hit = targets.LastOrDefault(target => target.Bounds.Contains(x, y) && target.Clip.Contains(x, y)
-            && !target.Instance.IsDestroyed && Value(target.Instance, "Interactable", true));
-        var current = hit?.Instance;
-        var hoverTarget = current;
-        while (current is not null && !Value(current, "Active", false) && !current.IsA("GuiButton"))
-            current = current.Parent is GuiInstance ancestor && ancestor.IsA("GuiObject") ? ancestor : null;
+        var (hoverTarget, current) = HitPointer(x, y);
         if (hovered != hoverTarget)
         {
             hovered?.FireGuiSignal("MouseLeave", (double)x, (double)y);
@@ -61,6 +62,23 @@ public sealed partial class GuiScene
         return current is not null && Value(current, "Active", false);
     }
 
+    private (GuiInstance? Hit, GuiInstance? Active) HitPointer(float x, float y)
+    {
+        GuiInstance? front = null;
+        for (var index = targets.Count - 1; index >= 0; index--)
+        {
+            var target = targets[index];
+            var item = target.Instance;
+            if (!target.Bounds.Contains(x, y) || !target.Clip.Contains(x, y)
+                || item.IsDestroyed || !Value(item, "Interactable", true)) continue;
+
+            front ??= item;
+            for (var ancestor = item; ancestor is not null && ancestor.IsA("GuiObject"); ancestor = ancestor.Parent as GuiInstance)
+                if (Value(ancestor, "Active", false)) return (item, ancestor);
+        }
+        return (front, null);
+    }
+
     private static void FireInput(GuiInstance? item, string signal, GuiInputObject input)
     {
         while (item is not null && item.IsA("GuiObject"))
@@ -88,6 +106,8 @@ public sealed partial class GuiScene
         item.SetGuiProperty("CursorPosition", (double)item.Get<string>("Text").Length + 1);
     }
 
+    /// <summary>Ends text editing and tells the control whether the edit was submitted.</summary>
+    /// <param name="submitted">Whether the user committed the edit.</param>
     public void ReleaseFocus(bool submitted)
     {
         var previous = focused; focused = null;
@@ -96,6 +116,8 @@ public sealed partial class GuiScene
         previous.SetFocused(false, submitted);
     }
 
+    /// <summary>Inserts host text into the active editor.</summary>
+    /// <param name="text">Text delivered by the host input system.</param>
     public void TextInput(string text)
     {
         if (focused is null || focused.IsDestroyed || !Value(focused, "TextEditable", true)) return;

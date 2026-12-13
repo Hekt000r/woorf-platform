@@ -1,8 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>net9.0</TargetFramework>
-    <ImplicitUsings>enable</ImplicitUsings>
-    <Nullable>enable</Nullable>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
   <ItemGroup>
@@ -10,14 +7,7 @@
     <InternalsVisibleTo Include="Woorf.Cli" />
     <InternalsVisibleTo Include="Woorf.Browser" />
     <InternalsVisibleTo Include="Woorf.Presentation" />
-    <EmbeddedResource Include="Scripting/ScriptLifecycle.luau" />
-    <EmbeddedResource Include="Scripting/Scheduler.luau" />
-    <EmbeddedResource Include="Scripting/RemoteFunctions.luau" />
-    <EmbeddedResource Include="Scripting/BindableFunctions.luau" />
-    <EmbeddedResource Include="Scripting/ContextActions.luau" />
-    <EmbeddedResource Include="Scripting/BackendTypes.luau" />
-    <EmbeddedResource Include="Scripting/GuiTypes.luau" />
-    <EmbeddedResource Include="Scripting/Tweens.luau" />
+    <EmbeddedResource Include="Scripting/*.luau" />
     <Content Include="../../artifacts/native/*" Link="%(Filename)%(Extension)"
              CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>

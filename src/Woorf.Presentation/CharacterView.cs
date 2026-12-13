@@ -25,7 +25,11 @@ internal sealed class CharacterView
         var isMoving = speed > .001f || distance > .001f && distance < 4;
         if (previousRoot != root) phase = 0;
         phase = (phase + travel * 1.1f) % MathF.Tau;
-        var forward = root.CFrame.LookVector;
+        var input = humanoid.MoveDirection;
+        var look = root.CFrame.LookVector;
+        var forward = input.Magnitude > .001f
+            ? new Vector3(input.X, 0, input.Z)
+            : new Vector3(look.X, look.Y, look.Z);
         var yaw = MathF.Atan2(-forward.X, -forward.Z);
         previousRoot = root; previousPosition = position; previousTime = now;
         var isAlive = humanoid.Health > 0;
@@ -38,14 +42,14 @@ internal sealed class CharacterView
         var frame = Matrix4x4.CreateRotationY(yaw) * Matrix4x4.CreateTranslation(position);
         var skin = isAlive ? new Vector3(0.95f, 0.63f, 0.31f) : new Vector3(0.25f);
         var shirt = isAlive ? new Vector3(0.035f, 0.32f, 0.8f) : new Vector3(0.15f);
-        items[0] = Create(MeshShape.Box, new(1.15f, 1.45f, 0.7f), new(0, 0.1f, 0), frame, shirt);
-        items[1] = Create(MeshShape.Sphere, new(0.55f), new(0, 1.35f, 0), frame, skin);
-        items[2] = Limb(new(0.4f, 1.45f, 0.5f), new(-0.82f, 0.8f, 0), arm, frame, skin);
-        items[3] = Limb(new(0.4f, 1.45f, 0.5f), new(0.82f, 0.8f, 0), rightArm, frame, skin);
-        items[4] = Limb(new(0.5f, 1.75f, 0.65f), new(-0.3f, -0.25f, 0), leg, frame, new(0.045f, 0.075f, 0.14f));
-        items[5] = Limb(new(0.5f, 1.75f, 0.65f), new(0.3f, -0.25f, 0), rightLeg, frame, new(0.045f, 0.075f, 0.14f));
-        items[6] = Create(MeshShape.Box, new(0.105f, 0.13f, 0.075f), new(-0.18f, 1.43f, -0.51f), frame, new(0.015f));
-        items[7] = Create(MeshShape.Box, new(0.105f, 0.13f, 0.075f), new(0.18f, 1.43f, -0.51f), frame, new(0.015f));
+        items[0] = Create(MeshShape.Box, new(2, 2, 1.1f), new(0, 0.5f, 0), frame, shirt);
+        items[1] = Create(MeshShape.Sphere, new(0.6f), new(0, 2, 0), frame, skin);
+        items[2] = Limb(new(0.78f, 2.3f, 0.82f), new(-1.42f, 1.45f, 0), arm, frame, skin);
+        items[3] = Limb(new(0.78f, 2.3f, 0.82f), new(1.42f, 1.45f, 0), rightArm, frame, skin);
+        items[4] = Limb(new(0.8f, 2, 0.88f), new(-0.5f, -0.5f, 0), leg, frame, new(0.045f, 0.075f, 0.14f));
+        items[5] = Limb(new(0.8f, 2, 0.88f), new(0.5f, -0.5f, 0), rightLeg, frame, new(0.045f, 0.075f, 0.14f));
+        items[6] = Create(MeshShape.Box, new(0.105f, 0.13f, 0.075f), new(-0.2f, 2.08f, -0.56f), frame, new(0.015f));
+        items[7] = Create(MeshShape.Box, new(0.105f, 0.13f, 0.075f), new(0.2f, 2.08f, -0.56f), frame, new(0.015f));
         return items;
     }
 

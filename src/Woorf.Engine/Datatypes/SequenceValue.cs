@@ -1,6 +1,9 @@
 namespace Woorf.Engine.Datatypes;
 
-internal sealed class SequenceValue(int kind, float[] components) : IEquatable<SequenceValue>
+/// <summary>Packed color or numeric keypoint data shared by script bindings and replication.</summary>
+/// <param name="kind">Zero and one identify color and numeric keypoints, two and three their sequences.</param>
+/// <param name="components">Packed keypoints retained by reference. Treat the array as immutable.</param>
+public sealed class SequenceValue(int kind, float[] components) : IEquatable<SequenceValue>
 {
     internal int Kind { get; } = kind;
     internal float[] Components { get; } = components;
@@ -21,11 +24,16 @@ internal sealed class SequenceValue(int kind, float[] components) : IEquatable<S
         return true;
     }
 
+    /// <summary>Compares the sequence kind and ordered component values.</summary>
+    /// <param name="other">Value to compare.</param>
+    /// <returns>True for equal values.</returns>
     public bool Equals(SequenceValue? other) =>
         other is not null && Kind == other.Kind && Components.AsSpan().SequenceEqual(other.Components);
 
+    /// <inheritdoc/>
     public override bool Equals(object? obj) => Equals(obj as SequenceValue);
 
+    /// <inheritdoc/>
     public override int GetHashCode()
     {
         var hash = new HashCode();

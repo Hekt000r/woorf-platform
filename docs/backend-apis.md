@@ -53,9 +53,16 @@ these are local identities rather than external account login.
   avatar rig or state machine. The viewer poses visual limbs procedurally.
   TakeDamage does not implement ForceField behavior.
 - Raycast and Spherecast cover boxes and spheres. RaycastParams supports
-  FilterDescendantsInstances, FilterType and RespectCanCollide. Terrain, meshes,
-  CanQuery, collision groups, water and the Material result field remain absent;
-  unsupported parameter fields are rejected. See [physics](physics.md).
+  FilterDescendantsInstances, FilterType and RespectCanCollide. Queries skip
+  noncolliding parts with CanQuery disabled. Terrain, mesh geometry, collision
+  groups and water remain unsupported. See [physics](physics.md).
+- Legacy `Ray.new(origin, direction)` supplies Origin and Direction to
+  `Workspace:FindPartOnRay`. It returns the part, position, normal and material.
+  A miss returns nil, the endpoint, a zero normal and Air. Terrain flags have no effect.
+  `Region3.new(min, max)` exposes CFrame and Size. `FindPartsInRegion3` checks
+  world-axis-aligned part bounds, so rotated parts can produce extra matches.
+  It defaults to 20 results. Both queries can exclude an instance and its descendants.
+  Ray and Region3 support local script use only.
 - Teams does not yet implement TeamColor/AutoAssignable or automatic balancing.
   Neutral is currently derived from whether Team is nil.
 - Random uses a deterministic local generator. Its seeded sequence does not claim

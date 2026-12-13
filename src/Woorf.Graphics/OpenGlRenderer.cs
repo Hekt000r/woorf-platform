@@ -4,6 +4,7 @@ using Woorf.Graphics.Platform;
 
 namespace Woorf.Graphics;
 
+/// <summary>Desktop scene renderer bound to a window's GL context.</summary>
 public sealed class OpenGlRenderer : IDisposable
 {
     private readonly OpenGlWindow window;
@@ -13,9 +14,13 @@ public sealed class OpenGlRenderer : IDisposable
     private SkyboxRenderer? skyRenderer;
     private bool isDisposed;
     private readonly SceneDrawState state = new();
+    /// <summary>Number of draw submissions recorded for the last frame.</summary>
     public int LastFrameDrawCalls { get; private set; }
+    /// <summary>Graphics driver identification for diagnostics.</summary>
     public string DriverDescription { get; }
 
+    /// <summary>Initializes GPU programs, meshes and sky resources for a window.</summary>
+    /// <param name="window">Window owning the active OpenGL context.</param>
     public OpenGlRenderer(OpenGlWindow window)
     {
         this.window = window;
@@ -33,6 +38,10 @@ public sealed class OpenGlRenderer : IDisposable
         catch { Dispose(); throw; }
     }
 
+    /// <summary>Draws the scene using the current viewport, camera and optional sky.</summary>
+    /// <param name="items">Geometry for this frame.</param>
+    /// <param name="camera">Viewpoint and projection.</param>
+    /// <param name="sky">Optional background cube.</param>
     public void Draw(IReadOnlyList<RenderItem> items, PerspectiveCamera camera, Skybox? sky = null)
     {
         ObjectDisposedException.ThrowIf(isDisposed, this);
@@ -48,12 +57,39 @@ public sealed class OpenGlRenderer : IDisposable
         state.Prepare(items, camera, (float)width / height);
         shader!.Use(); shader.SetMatrix("viewProjection", state.ViewProjection);
         shader.SetVector("eye", state.Eye);
+        shader.SetFloat("opacity", 1);
         if (state.Boxes.Count > 0) { box!.Draw(state.Boxes); LastFrameDrawCalls++; }
         if (state.Spheres.Count > 0) { sphere!.Draw(state.Spheres); LastFrameDrawCalls++; }
+        DrawTransparent();
         gl.BindVertexArray(0);
         CheckErrors();
     }
 
+    private void DrawTransparent()
+    {
+        if (state.Transparent.Count == 0) return;
+        Gl.glEnable(0x0BE2);
+        Gl.glBlendFunc(0x0302, 0x0303);
+        Gl.glDepthMask(0);
+        try
+        {
+            foreach (var (item, _) in state.Transparent)
+            {
+                shader!.SetFloat("opacity", item.Opacity);
+                var mesh = item.Shape == MeshShape.Sphere ? sphere! : box!;
+                mesh.Draw(state.EncodeSingleItem(item));
+                LastFrameDrawCalls++;
+            }
+        }
+        finally
+        {
+            Gl.glDepthMask(1);
+            Gl.glDisable(0x0BE2);
+        }
+    }
+
+    /// <summary>Writes the current framebuffer to a bitmap before presentation.</summary>
+    /// <param name="path">Output BMP path.</param>
     public void Capture(string path)
     {
         ObjectDisposedException.ThrowIf(isDisposed, this);
@@ -72,6 +108,7 @@ public sealed class OpenGlRenderer : IDisposable
         var error = Gl.glGetError();
         if (error != 0) throw new InvalidOperationException($"OpenGL error 0x{error:X}.");
     }
+    /// <summary>Releases scene rendering resources on the context thread.</summary>
     public void Dispose()
     {
         if (isDisposed) return;

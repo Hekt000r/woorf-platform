@@ -143,6 +143,32 @@ local function queryOptions(params)
     return {Instances = values.FilterDescendantsInstances, Include = values.FilterType == Enum.RaycastFilterType.Include,
         RespectCanCollide = values.RespectCanCollide}
 end
+Ray = table.freeze({new = function(origin, direction)
+    assert(typeof(origin) == "Vector3" and typeof(direction) == "Vector3", "Expected two Vector3 values")
+    return makeReadOnly("Ray", {Origin = origin, Direction = direction})
+end})
+
+Region3 = table.freeze({new = function(minimum, maximum)
+    assert(typeof(minimum) == "Vector3" and typeof(maximum) == "Vector3", "Expected two Vector3 values")
+    return makeReadOnly("Region3", {CFrame = CFrame.new((minimum + maximum) / 2), Size = maximum - minimum})
+end})
+
+function _woorf_FindPartOnRay(self, ray, ignore)
+    assert(typeof(ray) == "Ray", "Expected Ray")
+    local params = RaycastParams.new()
+    if ignore ~= nil then params.FilterDescendantsInstances = {ignore} end
+    local hit = self:Raycast(ray.Origin, ray.Direction, params)
+    if hit then return hit.Instance, hit.Position, hit.Normal, hit.Material end
+    return nil, ray.Origin + ray.Direction, Vector3.zero, Enum.Material.Air
+end
+
+function _woorf_FindPartsInRegion3(self, region, ignore, limit)
+    assert(typeof(region) == "Region3", "Expected Region3")
+    local params = RaycastParams.new()
+    if ignore ~= nil then params.FilterDescendantsInstances = {ignore} end
+    return self:_FindPartsInRegion3(region.CFrame.Position, region.Size, queryOptions(params), limit or 20)
+end
+
 function _woorf_raycast(self, origin, direction, params)
     local result = self:_Raycast(origin, direction, queryOptions(params))
     if result == nil then return nil end

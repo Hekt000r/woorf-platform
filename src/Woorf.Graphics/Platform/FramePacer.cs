@@ -5,10 +5,13 @@ using Microsoft.Win32.SafeHandles;
 
 namespace Woorf.Graphics.Platform;
 
+/// <summary>Windows waitable timer used to pace desktop frames.</summary>
 public sealed class FramePacer : IDisposable
 {
     private readonly SafeWaitHandle timer;
 
+    /// <summary>Allocates a high-resolution timer on Windows.</summary>
+    /// <exception cref="PlatformNotSupportedException">The current platform is not Windows.</exception>
     public FramePacer()
     {
         if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("The current frame timer backend requires Windows.");
@@ -16,6 +19,8 @@ public sealed class FramePacer : IDisposable
         if (timer.IsInvalid) { timer.Dispose(); throw new Win32Exception(); }
     }
 
+    /// <summary>Blocks until an absolute Stopwatch timestamp, returning immediately for a past deadline.</summary>
+    /// <param name="deadline">Target in Stopwatch ticks.</param>
     public void WaitUntil(long deadline)
     {
         ObjectDisposedException.ThrowIf(timer.IsClosed, this);
@@ -26,6 +31,7 @@ public sealed class FramePacer : IDisposable
         if (WaitForSingleObject(timer, uint.MaxValue) != 0) throw new Win32Exception();
     }
 
+    /// <summary>Closes the native timer handle.</summary>
     public void Dispose() => timer.Dispose();
 
     [DllImport("kernel32", CharSet = CharSet.Unicode, SetLastError = true)]

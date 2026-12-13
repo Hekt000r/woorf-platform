@@ -4,6 +4,9 @@ namespace Woorf.Engine.Networking;
 
 public sealed partial class LocalNetworkHost
 {
+    /// <summary>Starts server scripts exactly once before accepting local players.</summary>
+    /// <returns>Server script startup status, zero on success.</returns>
+    /// <exception cref="InvalidOperationException">The server was already started.</exception>
     public int Start()
     {
         ObjectDisposedException.ThrowIf(isDisposed, this);
@@ -14,29 +17,48 @@ public sealed partial class LocalNetworkHost
         return server.Session.StartScripts(project.Scripts);
     }
 
+    /// <summary>Joins a player and starts a separate client graph, rolling back the join on failure.</summary>
+    /// <returns>The server-side player associated with the new client.</returns>
     public Player ConnectClient()
     {
         EnsureStarted();
         var player = CreatePlayer();
-        player.Parent = project.Game.GetService("Players");
-        foreach (var endpoint in endpoints.Where(endpoint => endpoint.IsClient).ToArray())
-            endpoint.Replicas!.Synchronize();
-        if (StartClient(player) != 0) throw new InvalidOperationException("Client startup failed.");
-        return player;
+        ((Players)project.Game.GetService("Players")).Join(player);
+        try
+        {
+            foreach (var endpoint in endpoints.Where(endpoint => endpoint.IsClient).ToArray())
+                endpoint.Replicas!.Synchronize();
+            if (StartClient(player) != 0) throw new InvalidOperationException("Client startup failed.");
+            return player;
+        }
+        catch
+        {
+            RemoveClient(player, endpoints.FirstOrDefault(endpoint => endpoint.ServerPlayer == player));
+            throw;
+        }
     }
 
+    /// <summary>Drives sessions until no scheduled work remains or a session fails.</summary>
+    /// <returns>Zero on success, nonzero on failure.</returns>
     public int RunUntilIdle()
     {
         EnsureStarted();
         return Drain();
     }
 
+    /// <summary>Removes the associated client if it is still connected.</summary>
+    /// <param name="player">Server-side player returned by ConnectClient.</param>
     public void DisconnectClient(Player player)
     {
         EnsureStarted();
         var endpoint = endpoints.FirstOrDefault(endpoint => endpoint.ServerPlayer == player);
         if (endpoint is null || !endpoint.IsConnected) return;
-        endpoint.IsConnected = false;
+        RemoveClient(player, endpoint);
+    }
+
+    private void RemoveClient(Player player, RuntimeEndpoint? endpoint)
+    {
+        if (endpoint is not null) endpoint.IsConnected = false;
         ((Players)project.Game.GetService("Players")).PlayerRemoving.Fire(player);
         foreach (var observer in endpoints.Where(item => item.IsClient && item.IsConnected).ToArray())
         {
@@ -44,8 +66,11 @@ public sealed partial class LocalNetworkHost
                 ((Players)observer.Game.GetService("Players")).PlayerRemoving.Fire(replica);
         }
         player.Destroy();
-        endpoints.Remove(endpoint);
-        endpoint.Dispose();
+        if (endpoint is not null)
+        {
+            endpoints.Remove(endpoint);
+            endpoint.Dispose();
+        }
         foreach (var observer in endpoints.Where(item => item.IsClient).ToArray())
             observer.Replicas!.Synchronize();
     }
@@ -65,7 +90,7 @@ public sealed partial class LocalNetworkHost
 
     private int StartClient(Player player)
     {
-        var game = new DataModel.DataModel { Name = project.Game.Name };
+        var game = new DataModel.DataModel { Name = project.Game.Name, DataDirectory = project.Game.DataDirectory };
         var endpoint = new RuntimeEndpoint(game, this, clock, player);
         endpoints.Add(endpoint);
         endpoint.Replicas = new ReplicaMap(project.Game, game);

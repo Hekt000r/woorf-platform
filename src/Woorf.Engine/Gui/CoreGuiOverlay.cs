@@ -3,6 +3,7 @@ using Woorf.Engine.Datatypes;
 
 namespace Woorf.Engine.Gui;
 
+/// <summary>Built-in menus, player list and diagnostics drawn above game UI.</summary>
 public sealed class CoreGuiOverlay
 {
     private static readonly Color3 Background = Rgb(22, 37, 49);
@@ -12,14 +13,18 @@ public sealed class CoreGuiOverlay
     private bool isNetworkVisible;
     private bool isFrameVisible;
     private bool isConsoleVisible;
+    /// <summary>Whether the core topbar is enabled.</summary>
     public bool IsTopbarEnabled { get; set; } = true;
     private GuiRect resume;
     private bool isResumePressed;
     private bool wasPointerDown;
 
     private bool isMenuOpen;
+    /// <summary>Fires when the session menu transitions to open.</summary>
     public Woorf.Engine.Events.ScriptSignal MenuOpened { get; } = new();
+    /// <summary>Fires when the session menu transitions to closed.</summary>
     public Woorf.Engine.Events.ScriptSignal MenuClosed { get; } = new();
+    /// <summary>Whether the session menu currently intercepts gameplay.</summary>
     public bool MenuIsOpen
     {
         get => isMenuOpen;
@@ -30,10 +35,17 @@ public sealed class CoreGuiOverlay
             (value ? MenuOpened : MenuClosed).Fire();
         }
     }
+    /// <summary>Whether the built-in inventory is enabled.</summary>
     public bool IsBackpackEnabled { get; set; } = true;
+    /// <summary>Whether the player list may be shown.</summary>
     public bool IsPlayerListEnabled { get; set; } = true;
+    /// <summary>Whether the script output console is open.</summary>
     public bool IsConsoleVisible { get => isConsoleVisible; set => isConsoleVisible = value; }
 
+    /// <summary>Handles a core shortcut and reports whether it consumed the key.</summary>
+    /// <param name="key">Key name.</param>
+    /// <param name="shift">Whether Shift is pressed.</param>
+    /// <returns>True when a core shortcut handled the press.</returns>
     public bool KeyDown(string key, bool shift)
     {
         switch (key)
@@ -47,6 +59,11 @@ public sealed class CoreGuiOverlay
         }
     }
 
+    /// <summary>Routes menu presses and releases and reports whether gameplay is blocked.</summary>
+    /// <param name="x">Horizontal pixel coordinate.</param>
+    /// <param name="y">Vertical pixel coordinate.</param>
+    /// <param name="isDown">Primary button state.</param>
+    /// <returns>True when the menu owns input.</returns>
     public bool Pointer(float x, float y, bool isDown)
     {
         var isPress = isDown && !wasPointerDown;
@@ -62,6 +79,14 @@ public sealed class CoreGuiOverlay
         return true;
     }
 
+    /// <summary>Builds overlay commands from roster, timing and log data.</summary>
+    /// <param name="players">Current roster.</param>
+    /// <param name="width">Viewport width in pixels.</param>
+    /// <param name="height">Viewport height in pixels.</param>
+    /// <param name="elapsed">Frame duration in seconds.</param>
+    /// <param name="transport">Connection label for diagnostics.</param>
+    /// <param name="logs">Recent output for the console.</param>
+    /// <returns>Commands to paint over game UI.</returns>
     public IReadOnlyList<GuiDrawCommand> Capture(IReadOnlyList<Player> players, int width, int height,
         double elapsed = 0, string transport = "Local", IReadOnlyCollection<string>? logs = null)
     {

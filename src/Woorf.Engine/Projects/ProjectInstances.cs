@@ -68,15 +68,23 @@ internal static class ProjectInstances
     {
         var isSupported = instance switch
         {
-            Part => name is "Size" or "CFrame" or "PivotOffset" or "Anchored" or "CanCollide" or "CanTouch"
-                or "Shape" or "CustomPhysicalProperties" or "Color" or "BrickColor",
-            Workspace => name is "Gravity" or "WorldPivot" or "PrimaryPart",
+            SpawnLocation => IsPartProperty(name) || name is "TeamColor" or "Neutral" or "Enabled" or "Duration",
+            Part => IsPartProperty(name),
+            Workspace => name is "Gravity" or "FallenPartsDestroyHeight" or "FallHeightEnabled" or "WorldPivot" or "PrimaryPart",
             RigidJoint => name is "C0" or "C1" or "Enabled" or "Part0" or "Part1",
             Tool => name is "Enabled" or "RequiresHandle" or "CanBeDropped" or "ManualActivationOnly" or "ToolTip" or "TextureId" or "Grip",
             Model => name is "PrimaryPart" or "WorldPivot",
             ScriptInstance => name is "Enabled" or "RunContext",
             Humanoid => name is "Health" or "MaxHealth" or "WalkSpeed" or "JumpPower" or "AutoRotate",
-            Team => name == "TeamColor",
+            Team => name is "TeamColor" or "AutoAssignable",
+            Message => name == "Text",
+            ForceField => name == "Visible",
+            Sound => name is "SoundId" or "Volume" or "PlaybackSpeed" or "Looped",
+            Trail => name is "Enabled" or "FaceCamera" or "Attachment0" or "Attachment1" or "Color" or "Transparency" or "Lifetime",
+            Attachment => name is "CFrame" or "Position" or "Visible",
+            ParticleEmitter => name is "Enabled" or "Rate" or "Speed" or "Color" or "Transparency" or "Size",
+            Explosion => name is "Position" or "BlastRadius" or "BlastPressure" or "DestroyJointRadiusPercent" or "Visible",
+            BodyVelocity => name is "Velocity" or "MaxForce" or "P",
             Players => name is "CharacterAutoLoads" or "RespawnTime",
             ValueObject => name == "Value",
             Sky => name is "SkyboxBk" or "SkyboxDn" or "SkyboxFt" or "SkyboxLf" or "SkyboxRt" or "SkyboxUp",
@@ -84,6 +92,10 @@ internal static class ProjectInstances
         };
         return isSupported ? instance.GetType().GetProperty(name) : null;
     }
+
+    private static bool IsPartProperty(string name) => name is "Size" or "CFrame" or "PivotOffset" or "Anchored"
+        or "CanCollide" or "CanTouch" or "CanQuery" or "Shape" or "CustomPhysicalProperties" or "Color"
+        or "BrickColor" or "Material" or "Transparency";
 
     internal static void SetProperty(Instance instance, string name, object? value)
     {
@@ -102,6 +114,7 @@ internal static class ProjectInstances
         {
             if (property.PropertyType == typeof(int)) value = checked((int)number);
             else if (property.PropertyType.IsEnum) value = Enum.ToObject(property.PropertyType, checked((int)number));
+            else if (property.PropertyType == typeof(NumberRange)) value = new NumberRange((float)number, (float)number);
         }
         try { property.SetValue(instance, value); }
         catch (TargetInvocationException error) { throw new InvalidDataException($"Invalid {instance.ClassName}.{name}.", error.InnerException); }

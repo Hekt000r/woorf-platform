@@ -90,6 +90,7 @@ WOORF_EXPORT void woorf_push_gui_value(lua_State* state, int kind, double a, dou
     if (kind < 3) a = static_cast<float>(a);
     if (kind == 0) b = static_cast<float>(b);
     if (kind == 2) c = static_cast<float>(c);
+    if (kind == 11) { a = static_cast<float>(a); b = static_cast<float>(b); }
     auto* value = static_cast<double*>(lua_newuserdatataggedwithmetatable(state, sizeof(double) * 4, FirstGuiTag + kind));
     value[0] = a; value[1] = b; value[2] = c; value[3] = d;
     if (kind == 3)
@@ -111,7 +112,7 @@ WOORF_EXPORT int woorf_get_gui_value(lua_State* state, int index, int kind, doub
 static int constructGuiValue(lua_State* state)
 {
     const int kind = luaL_checkinteger(state, 1);
-    if (kind < 0 || (kind > 4 && kind != 10)) luaL_error(state, "Invalid GUI datatype");
+    if (kind < 0 || (kind > 4 && kind != 10 && kind != 11)) luaL_error(state, "Invalid GUI datatype");
     woorf_push_gui_value(state, kind, luaL_optnumber(state, 2, 0), luaL_optnumber(state, 3, 0),
         luaL_optnumber(state, 4, 0), luaL_optnumber(state, 5, 0));
     return 1;
@@ -120,7 +121,7 @@ static int constructGuiValue(lua_State* state)
 static int readGuiValue(lua_State* state)
 {
     const int kind = luaL_checkinteger(state, 2);
-    if (kind < 0 || (kind > 4 && kind != 10)) luaL_error(state, "Invalid GUI datatype");
+    if (kind < 0 || (kind > 4 && kind != 10 && kind != 11)) luaL_error(state, "Invalid GUI datatype");
     auto* value = static_cast<double*>(lua_touserdatatagged(state, 1, FirstGuiTag + kind));
     if (!value) luaL_error(state, "Expected GUI datatype");
     for (int index = 0; index < 4; ++index) lua_pushnumber(state, value[index]);
@@ -130,7 +131,7 @@ static int readGuiValue(lua_State* state)
 static int setGuiMetatable(lua_State* state)
 {
     const int kind = luaL_checkinteger(state, 1);
-    if (kind < 0 || kind > 10) luaL_error(state, "Invalid GUI datatype");
+    if (kind < 0 || kind > 11) luaL_error(state, "Invalid GUI datatype");
     luaL_checktype(state, 2, LUA_TTABLE);
     lua_pushvalue(state, 2);
     lua_setreadonly(state, -1, 1);

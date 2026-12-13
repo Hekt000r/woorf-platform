@@ -3,6 +3,10 @@ using System.IO.Compression;
 
 namespace Woorf.Graphics;
 
+/// <summary>Decoded sky texture with tightly packed color channels.</summary>
+/// <param name="Width">Width in pixels.</param>
+/// <param name="Height">Height in pixels.</param>
+/// <param name="Pixels">Decoded color bytes in row order.</param>
 public sealed record SkyImage(int Width, int Height, byte[] Pixels)
 {
     internal static SkyImage? TryLoad(string content)
@@ -14,6 +18,9 @@ public sealed record SkyImage(int Width, int Height, byte[] Pixels)
         }
     }
 
+    /// <summary>Decodes a supported sky texture from its content identifier.</summary>
+    /// <param name="content">Texture identifier accepted by the sky loader.</param>
+    /// <returns>Decoded image dimensions and pixel data.</returns>
     public static SkyImage Load(string content)
     {
         using var stream = Open(content);

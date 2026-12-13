@@ -12,6 +12,8 @@ using Woorf.Presentation;
 
 return;
 
+/// <summary>Exposes a single interactive session to the JavaScript browser host.</summary>
+/// <remarks>Call <see cref="Start"/> before sending input or requesting frames.</remarks>
 public static partial class BrowserApp
 {
     private static LocalPlayHost? host;
@@ -26,19 +28,34 @@ public static partial class BrowserApp
     private static bool isCursorActive;
     private static ToolHotbar? hotbar;
     private static GuiScene gui = new();
+    private static readonly List<GuiDrawCommand> previousGui = [];
     private static readonly JsonSerializerOptions frameJson = new() { Converters = { new GuiVectorJsonConverter() } };
 
+    /// <summary>Replaces the current session and unpacks the game into the virtual filesystem.</summary>
+    /// <param name="package">JSON containing a files object that maps relative paths to text contents.</param>
+    /// <exception cref="InvalidDataException">A package path escapes the game directory.</exception>
     [JSExport]
     public static void Start(string package)
     {
         host?.Dispose(); world?.Dispose();
-        var directory = "/game";
-        if (Directory.Exists(directory)) Directory.Delete(directory, true);
-        Directory.CreateDirectory(directory);
         gui = new();
+        previousGui.Clear();
         cursor = new();
         isCursorActive = false;
         encoder = new();
+        var directory = UnpackProject(package);
+        clock.Now = 0; previousTime = 0;
+        host = new LocalPlayHost(ProjectLoader.Load(directory), clock);
+        hotbar = new ToolHotbar(host.Player, host.ToggleTool, host.UseTool);
+        world = new WorldView(host.Game, host.Player);
+        viewer = new CharacterViewer(host.Player, input => host.SendInput(input.MoveDirection, input.ShouldJump, input.ShouldReset, input.CameraHeading));
+    }
+
+    private static string UnpackProject(string package)
+    {
+        var directory = "/game";
+        if (Directory.Exists(directory)) Directory.Delete(directory, true);
+        Directory.CreateDirectory(directory);
         using var document = JsonDocument.Parse(package);
         foreach (var file in document.RootElement.GetProperty("files").EnumerateObject())
         {
@@ -47,13 +64,21 @@ public static partial class BrowserApp
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             File.WriteAllText(path, file.Value.GetString());
         }
-        clock.Now = 0; previousTime = 0;
-        host = new LocalPlayHost(ProjectLoader.Load(directory), clock);
-        hotbar = new ToolHotbar(host.Player, host.ToggleTool, host.UseTool);
-        world = new WorldView(host.Game, host.Player);
-        viewer = new CharacterViewer(host.Player, input => host.SendInput(input.MoveDirection, input.ShouldJump, input.ShouldReset, input.CameraHeading));
+        return directory;
     }
 
+    /// <summary>Pumps simulation and prepares the next scene and GUI updates.</summary>
+    /// <param name="now">Elapsed seconds since play started.</param>
+    /// <param name="forward">Forward movement axis.</param>
+    /// <param name="right">Rightward movement axis.</param>
+    /// <param name="jump">Whether jump is pressed.</param>
+    /// <param name="reset">Whether reset is pressed.</param>
+    /// <param name="yaw">Horizontal camera input axis.</param>
+    /// <param name="pitch">Vertical camera input axis.</param>
+    /// <param name="width">Canvas width in pixels.</param>
+    /// <param name="height">Canvas height in pixels.</param>
+    /// <returns>JSON with scene metadata and changes since the last GUI frame. Read each opaque batch with <see cref="OpaqueInstances"/>.</returns>
+    /// <exception cref="InvalidOperationException">No game is running or a script failed.</exception>
     [JSExport]
     public static string Frame(double now, float forward, float right, bool jump, bool reset,
         float yaw, float pitch, int width, int height)
@@ -69,89 +94,49 @@ public static partial class BrowserApp
         viewer.Follow(camera, elapsed);
         cursor.Resize(width, height);
         var captured = world!.Capture(now, viewer.IsFirstPerson);
-        return JsonSerializer.Serialize(new { scene = encoder.Encode(captured, camera, (float)width / height),
-            gui = gui.Capture(host.Player.FindFirstChild("PlayerGui"), width, height)
+        return JsonSerializer.Serialize(new { scene = encoder.Encode(captured, camera, (float)width / height, binaryOpaque: true),
+            gui = EncodeGui(gui.Capture(host.Player.FindFirstChild("PlayerGui"), width, height)
                 .Concat(hotbar!.Capture(width, height, host.Game.CoreOverlay.IsBackpackEnabled && !host.Game.CoreOverlay.MenuIsOpen)).Concat(
                 host.Game.CoreOverlay.Capture(((Players)host.Game.GetService("Players")).GetPlayers(),
                     width, height, frameTime, "Local", host.Game.ScriptOutput))
-                .Concat(cursor.Draw(isCursorActive && (!viewer.IsFirstPerson || IsGameplayBlocked))),
+                .Concat(cursor.Draw(isCursorActive && (!viewer.IsFirstPerson || IsGameplayBlocked)))),
             position = host.Player.Character?.PrimaryPart?.Position.ToString() }, frameJson);
     }
 
-    [JSExport]
-    public static void Pointer(float x, float y, bool isDown, float wheel)
+    private static object EncodeGui(IEnumerable<GuiDrawCommand> commands)
     {
-        var isBlocked = host!.Game.CoreOverlay.Pointer(x, y, isDown);
-        var isOverHotbar = hotbar?.Hit(x, y) == true;
-        if (!isBlocked && !isOverHotbar) isBlocked = gui.Pointer(x, y, isDown, wheel);
-        hotbar?.Pointer(x, y, isDown, isBlocked || IsGameplayBlocked);
-        if (!isBlocked && !isOverHotbar && !IsGameplayBlocked && wheel != 0)
-            viewer!.ApplyPointer(0, 0, wheel, false);
-    }
-
-    [JSExport]
-    public static void GamePointer(float x, float y, float deltaX, float deltaY, bool isDown, float wheel, bool isOrbiting)
-    {
-        var isFirstPerson = !IsGameplayBlocked && viewer!.IsFirstPerson;
-        if (!isCursorActive) cursor.Place(x, y);
-        else cursor.Move(deltaX, deltaY, isFirstPerson || (isOrbiting && !IsGameplayBlocked));
-        isCursorActive = true;
-        Pointer(isFirstPerson ? -1 : cursor.Position.X, isFirstPerson ? -1 : cursor.Position.Y, isDown, wheel);
-    }
-
-    [JSExport]
-    public static bool CameraMotion(float deltaX, float deltaY, bool isRightDown)
-    {
-        if (IsGameplayBlocked) return false;
-        viewer!.ApplyPointer(deltaX, deltaY, 0, isRightDown);
-        return viewer.IsFirstPerson;
-    }
-
-    [JSExport]
-    public static void TextInput(string text)
-    {
-        if (!host!.Game.CoreOverlay.MenuIsOpen) gui.TextInput(text);
-    }
-
-    [JSExport]
-    public static bool CoreKey(string key, bool shift)
-    {
-        var core = host!.Game.CoreOverlay;
-        if (!core.KeyDown(key, shift))
-            return !IsGameplayBlocked && core.IsBackpackEnabled && hotbar?.KeyDown(key) == true;
-        if (key == "Escape" && core.MenuIsOpen)
+        var updates = new Dictionary<int, GuiDrawCommand>();
+        var index = 0;
+        foreach (var command in commands)
         {
-            gui.Pointer(-1, -1, false);
-            gui.ReleaseFocus(false);
+            if (index == previousGui.Count) previousGui.Add(command);
+            else if (previousGui[index] == command) { index++; continue; }
+            else previousGui[index] = command;
+            updates.Add(index++, command);
         }
-        return true;
+        previousGui.RemoveRange(index, previousGui.Count - index);
+        return new { count = index, updates };
     }
 
+    /// <summary>Copies a mesh batch prepared by the latest <see cref="Frame"/> call.</summary>
+    /// <param name="index">Zero for boxes or one for spheres.</param>
+    /// <returns>Packed single-precision instance data for the active entries.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">The index has no mesh batch.</exception>
     [JSExport]
-    public static void KeyInput(string key, bool isShiftDown)
+    public static byte[] OpaqueInstances(int index)
     {
-        if (!host!.Game.CoreOverlay.MenuIsOpen) gui.KeyInput(key, isShiftDown);
+        var batch = encoder.GetOpaqueBatch(index);
+        return System.Runtime.InteropServices.MemoryMarshal.AsBytes(
+            batch.Data.AsSpan(0, batch.Count * InstanceBatch.FloatsPerInstance)).ToArray();
     }
 
-    [JSExport]
-    public static bool InputKey(string key,bool isDown) =>
-        ((UserInputService)host!.Game.GetService("UserInputService")).SetKey(key,isDown,IsGameplayBlocked);
-
-    [JSExport]
-    public static void GamepadButton(string key, bool isDown) =>
-        ((UserInputService)host!.Game.GetService("UserInputService")).SetInput("Gamepad1", key, isDown, IsGameplayBlocked);
-
-    [JSExport]
-    public static void Blur()
-    {
-        isCursorActive = false;
-        gui.ReleaseFocus(false);
-        ((UserInputService)host!.Game.GetService("UserInputService")).ReleaseKeys();
-    }
-
+    /// <summary>Serializes shared geometry for initialization.</summary>
+    /// <returns>JSON containing the box and sphere meshes in batch order.</returns>
     [JSExport]
     public static string Meshes() => JsonSerializer.Serialize(new[] { MeshData.CreateBox(), MeshData.CreateSphere() });
 
+    /// <summary>Serializes the shared shader programs for WebGL.</summary>
+    /// <returns>JSON containing scene and sky shader sources.</returns>
     [JSExport]
     public static string Shaders() => JsonSerializer.Serialize(ShaderProfile.WebGlPrograms());
 

@@ -12,7 +12,9 @@ Clones preserve pivot state. Reference properties pointing at copied instances a
 
 An external PrimaryPart reference is accepted for compatibility with Roblox legacy assignments. Woorf's initial solver does not implement simulation-time cleanup of external PrimaryPart references, so they are retained until destruction. A previously-descendant primary reference is cleared when removed from its Model. Use descendant Parts for reliable Model movement.
 
-The runtime remains headless: PivotTo teleports geometry without a swept collision check or joint solving. The [physics solver](physics.md) processes supported box contacts on subsequent fixed steps. Supported transforms, pivots and PrimaryPart references replicate through the [client/server runtime](client-server.md). Scaling, legacy MoveTo/SetPrimaryPartCFrame aliases, and editor pivot properties remain unsupported. Source-directory metadata continues to support only the previously documented classes.
+Legacy `Model:MoveTo(position)` places the PrimaryPart at a world position with identity rotation, preserving relative offsets. Without a PrimaryPart it uses the first descendant part. Empty models stay put. Woorf does not search upward for clearance.
+
+PivotTo teleports geometry without a swept collision check or joint solving. The [physics solver](physics.md) processes supported box contacts on subsequent fixed steps. Supported transforms, pivots and PrimaryPart references replicate through the [client/server runtime](client-server.md). Scaling, SetPrimaryPartCFrame and editor pivot properties remain unsupported. Source-directory metadata continues to support only the previously documented classes.
 
 Model bounds are described in [Model bounds](bounds.md).
 

@@ -118,8 +118,14 @@ There are no architecture-specific SIMD intrinsics, native physics binaries, thr
 unsafe blocks or external packages in the solver.
 
 A sweep along world X filters AABB pairs. Narrowphase uses 15 separating axes,
-clipped face manifolds or closest edge points. Contacts use 24 sequential impulse
-iterations per fixed step. Penetration correction uses a small slop, and low-speed
+clipped face manifolds or closest edge points. Contacts use up to 24 sequential
+impulse iterations per collision pass. A box with a single vertical contact
+against a stationary, axis-aligned face can balance a low-speed, purely vertical
+approach directly when both boxes are axis-aligned, neither spins and the face
+covers the entire footprint. Side contacts can redistribute that load across
+the four corners. Without a restitution target, the solver treats relative
+point speeds below 0.0001 studs/second as settled until another impulse acts.
+Penetration correction uses a small slop, and low-speed
 restitution is suppressed relative to the gravity impulse to avoid resting bounce.
 Zero total material weights use an arithmetic mean. These are Woorf solver choices,
 not claims about Roblox's proprietary solver.
@@ -128,9 +134,18 @@ Sphere/sphere contacts use center distance; sphere/box contacts use the closest
 point on the oriented box, with a nearest-face escape for an embedded center.
 Each fixed step can use up to 64 collision substeps. The subdivision count uses
 relative linear travel, gravity, angular surface travel and the smallest dynamic
-collider dimension for potentially intersecting swept pairs. Distant fast bodies
-do not impose subdivisions when they have no potential collision; common falling
+collider dimension for potentially intersecting swept pairs. Common falling
 velocity cancels in relative motion, and sphere spin does not enlarge its geometry.
+Only dynamic bodies in pairs requiring refinement and their welded members
+initially take the extra passes. They share the highest requested rate. Each
+pass checks their new bounds against the swept paths of deferred bodies. A
+possible encounter brings the other body and its assembly up to the current
+time and includes them in the remaining passes, even after a rebound. Newly
+reached bodies join the current solve and start searching for further bodies
+on the following pass. A chain of impacts can therefore propagate differently
+from stepping every body at the fastest rate.
+Unrelated bodies integrate once per fixed step. Their existing touches stay
+active until the next check. The final pass checks all bodies together.
 It targets at most one quarter of the dimension per substep. This reduces tunnelling;
 it is bounded adaptive discrete collision detection, not general time-of-impact CCD.
 Tests include 2-stud boxes and spheres moving at 1200 studs/second into a 0.05-stud
@@ -143,6 +158,20 @@ host step. Synchronous callback edits to other Parts are preserved. A maximum of
 longer stalls drop excess simulated time. Bodies are registered from Workspace,
 not storage containers. Invalid/non-finite legacy spatial transforms are excluded
 from the solver rather than poisoning the scene.
+
+### Dense scenes in local play
+
+When LocalPlayHost has at least 256 dynamic parts, each pump advances at most
+two 120 Hz ticks. Extra whole ticks are dropped and fractional time carries
+over. Scripts keep their host clock, so physics can lag game timers below
+60 frames per second. Headless and TCP sessions keep the usual limits.
+
+In this mode, when at least 32 dynamic colliders initially need refinement,
+the solver runs at most three collision passes per tick. Passes with at least
+512 point constraints use up to four impulse iterations. Thin or fast objects
+can miss collisions and stacks may settle differently. The solver still
+tracks touches for all parts. It only rebuilds corrected contact points for
+pairs involving rotation-locked controller bodies.
 
 Finite headless CLI runs still finish when their deferred work/timers drain.
 Physics alone does not keep a finite script alive. While a timer is pending,
@@ -190,7 +219,8 @@ This is a tested box-physics subset, not Roblox-identical physics. Current limit
   fluids, aerodynamic forces or automatic fallen-part destruction.
 - Collision substeps are capped at 64: extreme speeds, thin dynamic bodies or
   large angular motion can still tunnel. Spherecast is a query, not automatic CCD.
-- No sleep/island system, inter-frame contact warm starting, qualified tall stacks,
+- Dense contact chains can still pull many bodies into the fastest passes.
+  There is no sleeping, inter-frame contact warm starting, qualified tall stacks,
   heavy-load performance guarantee or cross-platform bitwise determinism.
 - PhysicalProperties supports numeric 3/5-argument construction, not Material-based
   construction or acoustic absorption. Attributes/JSON do not accept this datatype;

@@ -568073,36 +568073,6 @@ end)
 local Debris=game:GetService("Debris")
 local ColSer=game:GetService("CollectionService")
 
-workspace.ChildAdded:connect(function(Obj) -- "very taxing", i say, as I use yet another workspace listener function...
-	-- i didnt want any 'return's in the last listener interfering with this listener
-	if Obj.Name=="Rocket" then
-		local tag1=ColSer:HasTag(Obj,Obj.Name)
-		local tag2=ColSer:HasTag(Obj,me.Name)
-		--PhysSer:CollisionGroupSetCollidable("Rockets", "Rockets", false)
-		
-		if tag1 and tag2 then
-			local Tool=ModFx.GetToolFromPlayer("RocketLauncher",me)
-			if not Tool then Debris:AddItem(Obj,0) return end
-			local x
-			x=Obj.Touched:connect(function(Part) -- detect for touches only on the local player's client]]
-				if not ColSer:HasTag(Part,me.Name) then
-					if not Tool then Debris:AddItem(Obj,0) return end
-					local RDE=Tool:FindFirstChild("RocketDestroyEvent")
-					if not RDE then Debris:AddItem(Obj,0) return end
-					if Part.Name~="Baseplate" then
-						--Line 50 deletes all missiles when one missile explodes, so when it is removed, you can spam as missiles as you want.
-						RDE:FireServer(Obj,Obj.Position) -- Explosion happens on the server
-						--				Tool.YieldBeyondTouch:Fire() -- Delete the rocket just after disconnecting the function (wait = 4 lines down)
-						x:Disconnect() -- No need for debounce if you got this!
-					end
-				end				
-			end)
-			Tool.YieldBeyondTouch.Event:wait()
-			Debris:AddItem(Obj,0)
-		end
-	end
-end)
-
 workspace.DescendantAdded:connect(function(Obj) -- very taxing, so only use it once
 	if _G.ShowTrails==false then
 		wait() 
@@ -575994,13 +575964,11 @@ local function lunge(plr)
 	
 	if Tool.Parent.Name~="Backpack" then
 		force.Parent = vCharacter.HumanoidRootPart
+		game:GetService("Debris"):AddItem(force, .5)
 	end	
 	
 	wait(.25)
 	swordOut()
---	wait(.25)
---	force:Destroy() -- now in onDied
---	wait(.5)
 	wait(.75)
 	swordUp()
 	removeTrail()
@@ -577384,12 +577352,33 @@ local function FireWep(plr,targetPos)
 	if plrTool~=Tool then return end
 	if h.Health<=0 then return end
 	
+	if typeof(targetPos) ~= "Vector3" then return end
+	local aim = targetPos - Head.Position
+	local distance = aim.Magnitude
+	if not (distance > 0 and distance < math.huge) then return end
+	local dir = aim / distance
 	Tool.Enabled=false
-	
-	local dir = targetPos - Head.Position
-	dir = dir*(1/dir.magnitude)
-	
-	local pos = Head.Position + (dir * 8)
+
+	local function isImpact(hit)
+		return hit.CanTouch and hit.Name ~= "Baseplate"
+			and not hit:IsDescendantOf(c) and not ColSer:HasTag(hit, plr.Name)
+	end
+
+	local pos = Head.Position + dir * 8
+	local filter = {c}
+	local params = RaycastParams.new()
+	local launchHit
+	while true do
+		params.FilterDescendantsInstances = filter
+		local result = workspace:Raycast(Head.Position, dir * 8, params)
+		if not result then break end
+		if isImpact(result.Instance) then
+			launchHit = result.Position
+			pos = launchHit
+			break
+		end
+		table.insert(filter, result.Instance)
+	end
 	local ad=5000
 
 	local missile = Rocket:clone()
@@ -577419,8 +577408,20 @@ local function FireWep(plr,targetPos)
 	missile.Parent = workspace
 	ColSer:AddTag(missile,missile.Name) 
 	ColSer:AddTag(missile,plr.Name)
-	missile:SetNetworkOwner(plr)
-	swoosh:Play()
+	missile:SetNetworkOwner(nil)
+	local hasDetonated = false
+	local function detonate(impactPosition)
+		if hasDetonated or not missile.Parent then return end
+		hasDetonated = true
+		missile:Destroy()
+		ModFx.Explosion(plr, "Rocket", impactPosition)
+	end
+	if not launchHit then
+		missile.Touched:Connect(function(hit)
+			if isImpact(hit) then detonate(missile.Position) end
+		end)
+		swoosh:Play()
+	end
 	
 	local effect=plr:FindFirstChild("Effect")
 	if effect and effect.Value~="None" then
@@ -577433,38 +577434,14 @@ local function FireWep(plr,targetPos)
 		end
 	end
 	Debris:AddItem(missile,10)
+	if launchHit then task.spawn(detonate, launchHit) end
 	if Reload_Enabled then
 		wait(7)
 	end
 	Tool.Enabled=true
 end
 
-Tool.Fire.OnServerEvent:Connect(FireWep)
-
-local function DestroyRocket(plr,Obj,ClientPos)
-	local x=true
-	local succ,err=pcall(function() 
-		if Obj:GetNetworkOwner()~=plr then x=false end 
-	end) 
-	if err then warn(plr.Name.." may be exploiting") return end -- Not sure how this would happen.
-	if x==false then warn(plr.Name.." is definitely exploiting") --[[plr:Kick("Possible exploit detected")]] return end
-	local ServerPos=Obj.Position
-	local creator=Obj:FindFirstChild("creator")
-	local CreatorValue
-	if creator then
-		CreatorValue=creator.Value
-	end
-	local Player=ModFx.GetPlayerFromTool(Tool)
-	if CreatorValue~=nil and CreatorValue==plr and Player and Player==plr and (ServerPos - ClientPos).magnitude < 20 and ColSer:HasTag(Obj,Obj.Name) 
-	and ColSer:HasTag(Obj,plr.Name) then -- all these to ensure that it's a rocket, and its their rocket, and its from their tool
-		-- "(ServerPos - ClientPos).magnitude" = the distance between the serverside and clientside missile on hit
-		Obj:ClearAllChildren()
-		Debris:AddItem(Obj,0)
-		ModFx.Explosion(CreatorValue,"Rocket",ClientPos)
-	end
-end
-
-Tool.RocketDestroyEvent.OnServerEvent:connect(DestroyRocket)]]></ProtectedString>
+Tool.Fire.OnServerEvent:Connect(FireWep)]]></ProtectedString>
 					<bool name="Disabled">false</bool>
 					<Content name="LinkedSource"><null></null></Content>
 					<token name="RunContext">0</token>
@@ -577590,13 +577567,33 @@ local function snap(v)
 	end
 end
 
-local function placeBrick(cf, pos, color,f)
-	local newbrick=brick:Clone()
-	newbrick.BrickColor = color
-	newbrick.CFrame = cf * CFrame.new(pos + newbrick.Size / 2)
-	newbrick.Parent = f
-	newbrick:MakeJoints()
-	return newbrick, pos +  newbrick.Size
+local function placeBrick(cf, pos, color, folder, columnSupport, rayParams)
+	local newBrick = brick:Clone()
+	newBrick.BrickColor = color
+	newBrick.CFrame = cf * CFrame.new(pos + newBrick.Size / 2)
+
+	local support = columnSupport
+	if pos.Y == 0 then
+		local hit = workspace:Raycast(newBrick.Position, Vector3.new(0, -newBrick.Size.Y / 2 - .05, 0), rayParams)
+		if hit and hit.Normal.Y > .99 then
+			support = hit.Instance
+		end
+	elseif support then
+		local expectedCenter = newBrick.Position - Vector3.new(0, (newBrick.Size.Y + support.Size.Y) / 2, 0)
+		if support.Parent ~= folder or (support.Position - expectedCenter).Magnitude > .05 then
+			support = nil
+		end
+	end
+	if support then
+		local weld = Instance.new("Weld")
+		weld.Part0 = support
+		weld.Part1 = newBrick
+		weld.C0 = support.CFrame:ToObjectSpace(newBrick.CFrame)
+		weld.Parent = newBrick
+	end
+
+	newBrick.Parent = folder
+	return newBrick, pos + newBrick.Size
 end
 
 
@@ -577633,6 +577630,9 @@ local function FireWep(plr,targetPos)
 	local folder=Instance.new("Folder")
 	folder.Name="WallHolder"
 	folder.Parent=workspace
+	local rayParams = RaycastParams.new()
+	rayParams.FilterDescendantsInstances = {c, folder}
+	rayParams.RespectCanCollide = true
 	game.Debris:AddItem(folder, 15) -- Roblox starts a coroutine outside the script, so no need to make your own cleanup scripts
 	--game:GetService("CollectionService"):AddTag(folder,plr.Name)
 	while y < wallHeight do
@@ -577646,11 +577646,11 @@ local function FireWep(plr,targetPos)
 		end
 		local p
 		local x = -wallWidth/2
+		local column = 1
 		while x < wallWidth/2 do
-			local brick
-			brick, p = placeBrick(cf, Vector3.new(x, y, 0), color, folder)
+			bricks[column], p = placeBrick(cf, Vector3.new(x, y, 0), color, folder, bricks[column], rayParams)
 			x = p.x
-			table.insert(bricks, brick)
+			column = column + 1
 			wait(brickSpeed)
 		end
 		y = p.y
@@ -589461,6 +589461,22 @@ function Exception(part)
 	return false
 end
 
+local function showBlastFlash(position)
+	local flash = Instance.new("Part")
+	flash.Name = "ExplosionFlash"
+	flash.Shape = Enum.PartType.Ball
+	flash.Size = Vector3.new(8, 8, 8)
+	flash.Position = position
+	flash.Color = Color3.fromRGB(255, 125, 32)
+	flash.Transparency = .4
+	flash.Anchored = true
+	flash.CanCollide = false
+	flash.CanTouch = false
+	flash.CanQuery = false
+	flash.Parent = workspace
+	Debris:AddItem(flash, .2)
+end
+
 function UniversalExplode(CreatorValue,expType,Pos,Object)
 	local dual=true
 	local ff=ProtectTeam(CreatorValue,Pos)
@@ -589521,6 +589537,9 @@ function UniversalExplode(CreatorValue,expType,Pos,Object)
 	end)
 	
 	exp2.Parent=workspace
+	showBlastFlash(Pos)
+	Debris:AddItem(explosion, 2)
+	Debris:AddItem(exp2, 2)
 	delay(.5, function()
 		for i,v in pairs(ff) do
 			Debris:AddItem(v,0)
@@ -590084,8 +590103,8 @@ local function UpdateTools(plr)
 	end
 end
 	
-local function changeOrderDS(ds,plr)
-	if ds then
+local function applyCustomToolOrder(plr)
+	if playerToolOrder[plr] ~= defaultOrder then
 		UpdateTools(plr)
 	end
 end
@@ -590191,11 +590210,11 @@ PlayersService.PlayerAdded:connect(function(newPlayer)
 	-- character --
 	local character = newPlayer.Character or newPlayer.CharacterAdded:Wait() -- the first spawn character doesnt always fire the event below
 	if character then
-		changeOrderDS(sv,newPlayer)
+		applyCustomToolOrder(newPlayer)
 	end
 	newPlayer.CharacterAdded:connect(function(Character)
 		-- tool order stuff -- 
-		changeOrderDS(sv,newPlayer)
+		applyCustomToolOrder(newPlayer)
 		-- spectator anti-tk force disable -- 
 		game.ReplicatedStorage.Remotes.RequestSpectator:FireAllClients("PlayerLoaded", newPlayer) -- spectate refresh on die
 		local ATK=newPlayer:FindFirstChild("AntiTeamKill")

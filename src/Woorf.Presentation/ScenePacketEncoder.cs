@@ -7,22 +7,33 @@ internal sealed class ScenePacketEncoder
     private readonly SceneDrawState state = new();
     private string? lastTextures;
 
-    internal object Encode(WorldFrame frame, PerspectiveCamera camera, float aspect)
+    internal InstanceBatch GetOpaqueBatch(int index) => index switch
+    {
+        0 => state.Boxes, 1 => state.Spheres, _ => throw new ArgumentOutOfRangeException(nameof(index)),
+    };
+
+    internal object Encode(WorldFrame frame, PerspectiveCamera camera, float aspect, bool binaryOpaque = false)
     {
         state.Prepare(frame.Items, camera, aspect);
         var clear = SceneDrawState.ClearColor;
         return new
         {
             camera = Flatten(state.ViewProjection), eye = Components(state.Eye), clear = Components(clear),
-            batches = new[] { EncodeBatch(state.Boxes), EncodeBatch(state.Spheres) },
+            batches = new[] { EncodeBatch(state.Boxes, binaryOpaque), EncodeBatch(state.Spheres, binaryOpaque) },
+            transparent = state.Transparent.Select(entry => new
+            {
+                mesh = entry.Item.Shape == MeshShape.Sphere ? 1 : 0,
+                opacity = entry.Item.Opacity,
+                batch = EncodeBatch(state.EncodeSingleItem(entry.Item)),
+            }).ToArray(),
             itemCount = frame.Items.Length, sky = EncodeSky(frame.Sky, camera, aspect),
         };
     }
 
-    private static object EncodeBatch(InstanceBatch batch) => new
+    private static object EncodeBatch(InstanceBatch batch, bool binary = false) => new
     {
         count = batch.Count,
-        data = batch.Data.AsSpan(0, batch.Count * InstanceBatch.FloatsPerInstance).ToArray(),
+        data = binary ? null : batch.Data.AsSpan(0, batch.Count * InstanceBatch.FloatsPerInstance).ToArray(),
     };
 
     private object? EncodeSky(Skybox? sky, PerspectiveCamera camera, float aspect)

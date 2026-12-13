@@ -1,7 +1,9 @@
 namespace Woorf.Graphics;
 
+/// <summary>Shared shader sources for camera-centered sky rendering.</summary>
 public static class SkyShaders
 {
+    /// <summary>Builds the sky pass geometry and direction inputs.</summary>
     public const string Vertex = """
         #version 330 core
         out vec2 clipPosition;
@@ -10,6 +12,7 @@ public static class SkyShaders
             gl_Position = vec4(clipPosition, 0.0, 1.0);
         }
         """;
+    /// <summary>Samples the sky using the transformed view direction.</summary>
     public const string Fragment = """
         #version 330 core
         in vec2 clipPosition;

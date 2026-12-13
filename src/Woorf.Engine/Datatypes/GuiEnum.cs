@@ -1,7 +1,16 @@
 namespace Woorf.Engine.Datatypes;
 
+/// <summary>Named script enum value carrying its type and numeric representation.</summary>
+/// <param name="EnumType">Script enum family.</param>
+/// <param name="Name">Member name.</param>
+/// <param name="Value">Numeric member identifier.</param>
 public sealed record GuiEnum(string EnumType, string Name, int Value)
 {
+    /// <summary>Resolves a supported enum member from its type and name.</summary>
+    /// <param name="type">Enum type name.</param>
+    /// <param name="name">Member name.</param>
+    /// <returns>The matching typed value.</returns>
+    /// <exception cref="InvalidOperationException">The enum type or member is unsupported.</exception>
     public static GuiEnum From(string type, string name)
     {
         var names = GuiEnums.Definitions.GetValueOrDefault(type)
@@ -39,6 +48,11 @@ internal static class GuiEnums
         ["PlaybackState"] = ["Begin", "Delayed", "Playing", "Paused", "Completed", "Cancelled"],
         ["ApplyStrokeMode"] = ["Contextual", "Border"],
         ["LineJoinMode"] = ["Round", "Bevel", "Miter"],
+        ["Material"] = ["Plastic", "Wood", "Slate", "Concrete", "CorrodedMetal", "DiamondPlate", "Foil",
+            "Grass", "Ice", "Marble", "Granite", "Brick", "Pebble", "Sand", "Fabric", "SmoothPlastic",
+            "Metal", "WoodPlanks", "Cobblestone", "Air", "Water", "Rock", "Glacier", "Snow", "Sandstone",
+            "Mud", "Basalt", "Ground", "CrackedLava", "Neon", "Glass", "Asphalt", "LeafyGrass", "Salt",
+            "Limestone", "Pavement", "ForceField"],
         ["ScrollingDirection"] = ["X", "Y", "XY"],
         ["ScrollBarInset"] = ["None", "ScrollBar", "Always"],
         ["ElasticBehavior"] = ["WhenScrollable", "Always", "Never"],
@@ -57,12 +71,16 @@ internal static class GuiEnums
     };
     internal static string[] Types => Definitions.Keys.ToArray();
     private static readonly int[] InputTypeValues = [0, 1, 2, 3, 4, 8, 9, 7, 12, 13, 14, 15, 16, 17, 18, 19, 22];
+    private static readonly int[] MaterialValues = [256, 512, 800, 816, 1040, 1056, 1072, 1280, 1536, 784, 832,
+        848, 864, 1296, 1312, 272, 1088, 528, 880, 1792, 2048, 896, 1552, 1328, 912, 1344, 788, 1360, 804,
+        288, 1568, 1376, 1284, 1392, 820, 836, 1584];
     internal static int NumericValue(string type, int index) => type switch
     {
         "UserInputType" => InputTypeValues[index],
         "KeyCode" => index switch { 0 => 0, 1 => 32, < 28 => 95 + index, < 44 => 1000 + index - 28,
             44 => 8, 55 => 96, 56 => 27, 57 => 39, 58 => 59, 59 => 1017, _ => 48 + index - 45 },
         "FontWeight" => (index + 1) * 100,
+        "Material" => MaterialValues[index],
         "Font" when index >= 21 => index == 25 ? 100 : 46 + index - 21,
         "ContextActionPriority" => (index + 1) * 1000,
         _ => index

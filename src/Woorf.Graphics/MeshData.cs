@@ -2,8 +2,13 @@ using System.Numerics;
 
 namespace Woorf.Graphics;
 
+/// <summary>Indexed geometry shared by native and browser mesh uploads.</summary>
+/// <param name="Vertices">Packed vertex attributes.</param>
+/// <param name="Indices">Triangle vertex indices.</param>
 public sealed record MeshData(float[] Vertices, uint[] Indices)
 {
+    /// <summary>Builds a box with separate face normals.</summary>
+    /// <returns>Indexed box geometry.</returns>
     public static MeshData CreateBox()
     {
         var vertices = new List<float>(); var indices = new List<uint>();
@@ -19,6 +24,8 @@ public sealed record MeshData(float[] Vertices, uint[] Indices)
         return new(vertices.ToArray(), indices.ToArray());
     }
 
+    /// <summary>Builds the indexed sphere used for ball parts.</summary>
+    /// <returns>Indexed sphere geometry.</returns>
     public static MeshData CreateSphere()
     {
         const int slices = 32, stacks = 16;

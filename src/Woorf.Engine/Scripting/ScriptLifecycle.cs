@@ -23,9 +23,13 @@ internal sealed class ScriptLifecycle : IDisposable
     private void OnMutation(Instance instance, string property)
     {
         if (property is not ("Parent" or "Enabled" or "RunContext" or "Character")) return;
-        isDirty = true;
+        if (property == "Character" && instance is Player) isDirty = true;
+        if (property is "Enabled" or "RunContext" && instance is not ScriptInstance) return;
         foreach (var script in instance.GetDescendants().Prepend(instance).OfType<ScriptInstance>())
+        {
+            isDirty = true;
             if (active.GetValueOrDefault(script) && (property == "RunContext" || !CanRun(script))) stopping.Add(script);
+        }
     }
 
     private bool CanRun(ScriptInstance script)

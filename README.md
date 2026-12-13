@@ -1,12 +1,41 @@
-# woorf
+# Woorf
+
+Woorf embeds the official Luau compiler and VM in a C# runtime. Run a script,
+load a filesystem project, or play locally on Windows or in a browser.
+
+- [Documentation](docs/README.md) links each subsystem to source files, API contracts and tests.
+- [HANDOFF.md](HANDOFF.md) maps the codebase and records current capabilities and limits.
+- [AGENTS.md](AGENTS.md) covers the development workflow, tests and C# documentation.
+- [Architecture and goals](docs/architecture.md) explains the shared engine and host boundaries.
+- [Launcher guide](docs/launcher.md) lists commands for interactive use and automation.
+
+## Quick start
+
+From PowerShell, run `./woorf` for an interactive project picker, build commands,
+play modes and test suites. Use the arrow keys and Enter to select, Esc to go back
+and Q to quit. The launcher uses Node.js 22+ with no npm install. The build
+prerequisites below still apply.
+
+```powershell
+./woorf play                     # Brickbattle if available, otherwise Obby
+./woorf play obby --clients 2
+./woorf import MyPlace.rbxlx ./ImportedPlace
+./woorf build
+./woorf test brickbattle
+./woorf web                      # Build and serve locally
+./woorf serve                    # Reuse the existing browser build
+./woorf refresh                  # Update game files after Luau edits
+```
+
+For automation, use `node woorf.mjs list --json` and
+`node woorf.mjs test --case "Explosion" --json`. See the
+[launcher guide](docs/launcher.md) for flags, exit codes and examples.
 
 Play [Last Platform Standing](examples/last-platform/README.md), a sky-island knockout
 arena with solo bots, shoves, charged jumps, collapsing tiles and automatic rounds:
 `dotnet run --project src/Woorf.Cli --no-restore -- examples/last-platform --play`.
 Add `--clients 2` for desktop multiplayer. Browser solo instructions and
 [keyboard API boundaries](docs/input.md) are documented too.
-
-woorf embeds the official Luau compiler and VM in a C# engine library, invoked by a CLI with headless and OpenGL viewer modes. It can run a standalone script or load a filesystem project into a C# DataModel with Roblox-style hierarchy APIs.
 
 ## Build and run
 
@@ -19,7 +48,11 @@ dotnet restore tests/Woorf.Cli.Tests --configfile NuGet.Config
 dotnet run --project src/Woorf.Cli --no-restore -- examples/hello.luau
 ```
 
-Expected output:
+For IDE work, open [Woorf.slnx](Woorf.slnx) with .NET SDK 9.0.200 or newer.
+It includes desktop libraries, CLI and tests. Build the browser project
+separately with the [WASM toolchain](docs/browser.md).
+
+Expected script output:
 
 ```text
 hello world
@@ -111,7 +144,7 @@ CLI exit codes: `0` success, `1` file/compilation/execution/native-loading failu
 
 The native bridge uses portable CMake and the managed engine uses C#/.NET. Windows x64 and local single-player browser/WASM have bounded runtime and graphics verification. Linux, macOS and mobile hosts remain unverified. The current runtime includes a structural subset of Roblox APIs with signals, property-change events, yielding ModuleScript `require`, and cooperative task scheduling. Local headless client/server execution, RemoteEvents and yielding RemoteFunctions are supported through --clients N; see [client/server runtime](docs/client-server.md). TCP transport supports separate server/client processes. The [OpenGL viewer](docs/graphics.md) provides the first Windows graphical output; an editor remains future work. A custom managed box-and-sphere physics subset runs headlessly and in the viewer; see [physics](docs/physics.md). VM execution budgets and inbound limits are implemented; memory quotas remain absent. See [runtime hardening](docs/runtime-hardening.md).
 
-See [project.md](project.md) for the broader goals and [vendor/LUAU.md](vendor/LUAU.md) for upstream provenance and licenses.
+See [architecture and goals](docs/architecture.md) for the broader goals and [vendor/LUAU.md](vendor/LUAU.md) for upstream provenance and licenses.
 
 
 The headless spatial subset adds Vector3, core CFrame transforms, and Part CFrame, Position, Size, and Anchored properties. See [spatial types](docs/spatial-types.md) and run `examples/parts.luau` for a complete example.

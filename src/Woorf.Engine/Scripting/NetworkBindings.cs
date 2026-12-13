@@ -36,10 +36,12 @@ internal sealed class NetworkBindings(RuntimeEndpoint? endpoint, LuaValueCodec c
                 codec.Push(state, players.LocalPlayer); return true;
             case (Player player, "UserId" or "userId"):
                 codec.Push(state, player.UserId); return true;
+            case (Player, "DataReady"):
+                codec.Push(state, endpoint?.IsClient != true); return true;
             case (RemoteFunction, "InvokeServer" or "InvokeClient"):
                 woorf_push_method(state, property); return true;
             case (RemoteEvent, "FireServer" or "FireClient" or "FireAllClients"):
-            case (Player, "Kick"):
+            case (Player, "Kick" or "LoadNumber" or "loadNumber" or "SaveNumber" or "saveNumber"):
             case (Players, "GetPlayers"):
             case (RunService, "IsServer" or "IsClient" or "IsStudio"):
                 woorf_push_method(state, property); return true;
@@ -52,6 +54,21 @@ internal sealed class NetworkBindings(RuntimeEndpoint? endpoint, LuaValueCodec c
         result = 0;
         switch (instance, method)
         {
+            case (Player owner, "LoadNumber" or "loadNumber" or "SaveNumber" or "saveNumber"):
+                if (endpoint?.IsClient == true)
+                    throw new InvalidOperationException("Player data requires a server.");
+                var key = codec.ReadValue(state, 2) as string ?? throw new ArgumentException("Expected string key.");
+                if (method is "LoadNumber" or "loadNumber")
+                {
+                    codec.Push(state, owner.LegacyNumbers.GetValueOrDefault(key));
+                    result = 1;
+                }
+                else
+                {
+                    owner.LegacyNumbers[key] = codec.ReadValue(state, 3) is double value && double.IsFinite(value)
+                        ? value : throw new ArgumentException("Expected finite number.");
+                }
+                return true;
             case (Player kickedPlayer, "Kick"):
                 var runtimeEndpoint = endpoint ?? throw new InvalidOperationException("Kick requires a client/server session.");
                 var target = runtimeEndpoint.IsClient ? runtimeEndpoint.Replicas?.ToServer(kickedPlayer) as Player ?? kickedPlayer : kickedPlayer;

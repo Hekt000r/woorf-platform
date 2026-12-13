@@ -15,7 +15,7 @@ internal sealed class CharacterViewer(Player player, Action<CharacterInput>? sen
     private float yaw, pitch = ReadSetting(player,"ViewPitch",.4f,.15f,1.15f);
     private float? zoom;
     private Vector3 orbitTarget;
-    private float Distance => ClampDistance(zoom ?? ReadSetting(player, "ViewDistance", 12, 6, 60));
+    private float Distance => ClampDistance(zoom ?? ReadSetting(player, "ViewDistance", 12.5f, 6, 60));
     internal bool IsFirstPerson => player.CameraMode.Name == "LockFirstPerson" || Distance <= .5f;
 
     private float ClampDistance(float distance) =>
@@ -83,14 +83,14 @@ internal sealed class CharacterViewer(Player player, Action<CharacterInput>? sen
             _ => Root,
         };
         if (root is null || root.IsDestroyed) { followedRoot = null; return; }
-        var target = new Vector3(root.Position.X, root.Position.Y + 0.4f, root.Position.Z);
+        var target = new Vector3(root.Position.X, root.Position.Y + 2f, root.Position.Z);
         var shouldSnap = followedRoot != root || Vector3.DistanceSquared(orbitTarget, target) > 225;
         var blend = shouldSnap ? 1 : 1 - MathF.Exp(-12 * Math.Clamp(elapsed, 0, 0.1f));
         orbitTarget = Vector3.Lerp(orbitTarget, target, blend);
         var back = new Vector3(MathF.Sin(yaw) * MathF.Cos(pitch), MathF.Sin(pitch), MathF.Cos(yaw) * MathF.Cos(pitch));
         if (IsFirstPerson)
         {
-            camera.Position = target + new Vector3(0, 1.6f, 0);
+            camera.Position = target;
             camera.Target = camera.Position - back;
         }
         else

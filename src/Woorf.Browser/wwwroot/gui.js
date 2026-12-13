@@ -4,7 +4,9 @@ export function createGuiRenderer(canvas) {
     const imageMask = document.createElement('canvas');
     const imageFill = document.createElement('canvas');
     return (commands, width, height) => {
-        canvas.width = width; canvas.height = height;
+        if (canvas.width !== width) canvas.width = width;
+        if (canvas.height !== height) canvas.height = height;
+        context.clearRect(0, 0, width, height);
         for (const command of commands) {
             const bounds = command.Bounds, clip = command.Clip, color = command.Color;
             context.save();
@@ -77,6 +79,11 @@ function drawImage(context,command,image) {
     let sw = Math.min(command.ImageSize.X > 0 ? command.ImageSize.X : image.naturalWidth,image.naturalWidth-sx);
     let sh = Math.min(command.ImageSize.Y > 0 ? command.ImageSize.Y : image.naturalHeight,image.naturalHeight-sy);
     if (sw <= 0 || sh <= 0 || b.Width <= 0 || b.Height <= 0) return;
+    const center = command.SliceCenter;
+    if (command.ScaleType === 'Slice' && center?.Width > 0 && center.Height > 0) {
+        drawSlicedImage(context, image, b, center, command.SliceScale, sx, sy, sw, sh);
+        return;
+    }
     let x=b.X, y=b.Y, width=b.Width, height=b.Height;
     if (command.ScaleType === 'Fit') {
         const scale = Math.min(width/sw,height/sh);
@@ -94,6 +101,29 @@ function drawImage(context,command,image) {
         return;
     }
     context.drawImage(image,sx,sy,sw,sh,x,y,width,height);
+}
+
+function sliceAxis(start, length, source, destination, scale) {
+    const first = Math.min(source, Math.max(0, start));
+    const last = Math.max(first, Math.min(source, start + length));
+    const borders = first + source - last;
+    const ratio = borders > 0 ? Math.min(scale, destination / borders) : 0;
+    return [[0, first, last, source],
+        [0, first * ratio, Math.max(first * ratio, destination - (source - last) * ratio), destination]];
+}
+
+function drawSlicedImage(context, image, bounds, center, scale, sx, sy, sw, sh) {
+    const [sourceX, x] = sliceAxis(center.X, center.Width, sw, bounds.Width, scale);
+    const [sourceY, y] = sliceAxis(center.Y, center.Height, sh, bounds.Height, scale);
+    for (let row = 0; row < 3; row++) {
+        for (let column = 0; column < 3; column++) {
+            const width = x[column + 1] - x[column], height = y[row + 1] - y[row];
+            const imageWidth = sourceX[column + 1] - sourceX[column], imageHeight = sourceY[row + 1] - sourceY[row];
+            if (width <= 0 || height <= 0 || imageWidth <= 0 || imageHeight <= 0) continue;
+            context.drawImage(image, sx + sourceX[column], sy + sourceY[row], imageWidth, imageHeight,
+                bounds.X + x[column], bounds.Y + y[row], width, height);
+        }
+    }
 }
 
 function drawText(context,command) {

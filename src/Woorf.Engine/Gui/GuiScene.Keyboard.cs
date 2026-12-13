@@ -4,6 +4,9 @@ namespace Woorf.Engine.Gui;
 
 public sealed partial class GuiScene
 {
+    /// <summary>Applies navigation, deletion and selection shortcuts to the focused text box.</summary>
+    /// <param name="key">Logical key name.</param>
+    /// <param name="isShiftDown">Whether Shift extends the selection.</param>
     public void KeyInput(string key, bool isShiftDown = false)
     {
         var item = focused;

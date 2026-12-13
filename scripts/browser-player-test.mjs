@@ -14,9 +14,15 @@ export async function runPlayer(chrome, url, directory) {
         const pages = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
         const page = pages.find(page => page.type==='page');
         client = await connect(page.webSocketDebuggerUrl);
+        await client.call('Runtime.enable');
+        if (process.env.WOORF_BROWSER_PROFILE) await client.call('Profiler.enable');
         await client.call('Page.enable');
         await client.call('Page.navigate',{url});
         const result = await waitForResult(client);
+        if (process.env.WOORF_BROWSER_PROFILE) {
+            const {profile} = await client.call('Profiler.stop');
+            await writeFile(join(directory,'cascade.cpuprofile'),JSON.stringify(profile));
+        }
         const screenshot = await client.call('Page.captureScreenshot',{format:'png'});
         await writeFile(join(directory,'player.png'),Buffer.from(screenshot.data,'base64'));
         if (result.error) throw new Error(result.error);
@@ -41,6 +47,10 @@ async function connect(url) {
     await new Promise((resolve,reject) => { socket.onopen=resolve; socket.onerror=reject; });
     socket.onmessage = event => {
         const message = JSON.parse(event.data), request = pending.get(message.id);
+        if (message.method === 'Runtime.consoleAPICalled')
+            console.log(...message.params.args.map(arg => arg.value ?? arg.description));
+        if (process.env.WOORF_BROWSER_PROFILE && message.params?.args?.some(arg => arg.value === 'Cascade running'))
+            socket.send(JSON.stringify({id:++sequence, method:'Profiler.start'}));
         if (!request) return;
         pending.delete(message.id);
         if (message.error) request.reject(new Error(message.error.message)); else request.resolve(message.result);

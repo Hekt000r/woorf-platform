@@ -3,14 +3,22 @@ using Woorf.Engine.Datatypes;
 
 namespace Woorf.Engine.Gui;
 
+/// <summary>Resolves a player GUI into ordered paint commands and input targets.</summary>
 public sealed partial class GuiScene
 {
     private readonly List<GuiDrawCommand> commands = [];
     private readonly List<GuiHitTarget> targets = [];
     private readonly List<float> commandLayers = [];
+    /// <summary>Live command list rebuilt by each capture.</summary>
     public IReadOnlyList<GuiDrawCommand> Commands => commands;
+    /// <summary>Whether a surviving text box owns keyboard focus.</summary>
     public bool IsTextFocused => focused is { IsDestroyed: false };
 
+    /// <summary>Rebuilds layout, draw commands and hit targets. A null root also releases focus.</summary>
+    /// <param name="playerGui">Player GUI hierarchy, or null to clear the scene.</param>
+    /// <param name="width">Viewport width in pixels.</param>
+    /// <param name="height">Viewport height in pixels.</param>
+    /// <returns>The live list, valid until the next capture.</returns>
     public IReadOnlyList<GuiDrawCommand> Capture(Instance? playerGui, int width, int height)
     {
         commands.Clear(); targets.Clear(); commandLayers.Clear();

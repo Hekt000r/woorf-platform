@@ -10,6 +10,8 @@ public sealed partial class LocalNetworkHost
     internal Tool? GetAuthorityTool(Player player, Tool tool) =>
         endpoints.FirstOrDefault(endpoint => endpoint.ServerPlayer == player && endpoint.IsConnected)?.Replicas?.ToServer(tool) as Tool;
 
+    /// <summary>Synchronizes replicas before and after processing queued messages and stepping sessions.</summary>
+    /// <returns>Zero on success or one on session failure.</returns>
     public int Pump()
     {
         EnsureStarted();

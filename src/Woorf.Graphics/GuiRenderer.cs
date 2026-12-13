@@ -5,6 +5,7 @@ using Woorf.Graphics.Platform;
 
 namespace Woorf.Graphics;
 
+/// <summary>OpenGL overlay painter owning shader, vertex and texture resources.</summary>
 public sealed partial class GuiRenderer : IDisposable
 {
     private readonly OpenGlWindow window;
@@ -28,6 +29,7 @@ public sealed partial class GuiRenderer : IDisposable
         #version 330 core
         in vec2 texcoord; in vec4 tint; in float alongGradient;
         uniform sampler2D image; uniform vec3 shape;
+        uniform vec3 sliceX, sliceY, sliceRight, sliceTextureX, sliceTextureY;
         uniform vec3 gradientInfo;
         uniform vec3 gradientColors[40];
         uniform vec3 gradientStops[40];
@@ -45,14 +47,26 @@ public sealed partial class GuiRenderer : IDisposable
           }
           return previous;
         }
+        float sliceCoordinate(float p, vec3 axis, float right){
+          if(p<axis.z) return p/axis.z*axis.x;
+          if(p>=right) return right<1.0 ? mix(axis.y,1.0,(p-right)/(1.0-right)) : axis.y;
+          return mix(axis.x,axis.y,(p-axis.z)/(right-axis.z));
+        }
         void main(){
           vec2 p=abs((texcoord-0.5)*shape.xy)-(shape.xy*0.5-vec2(shape.z));
           float d=length(max(p,vec2(0)))+min(max(p.x,p.y),0.0)-shape.z;
           float coverage=shape.z>0.0 ? 1.0-smoothstep(-0.5,0.5,d):1.0;
-          result=texture(image,texcoord)*tint*sampleGradient(); result.a*=coverage;
+          vec2 uv=texcoord;
+          if(sliceRight.z>0.0){
+            uv=vec2(sliceTextureX.x+sliceCoordinate(uv.x,sliceX,sliceRight.x)*sliceTextureX.y,
+                    sliceTextureY.x+sliceCoordinate(uv.y,sliceY,sliceRight.y)*sliceTextureY.y);
+          }
+          result=texture(image,uv)*tint*sampleGradient(); result.a*=coverage;
         }
         """;
 
+    /// <summary>Allocates overlay resources for the supplied graphics context.</summary>
+    /// <param name="window">Window with a current OpenGL context.</param>
     public GuiRenderer(OpenGlWindow window)
     {
         this.window = window; gl = new(window.GetProcedureAddress); program = new(gl, Vertex, Fragment);
@@ -66,6 +80,8 @@ public sealed partial class GuiRenderer : IDisposable
         white = Upload(new(1, 1, [255, 255, 255, 255])).Handle;
     }
 
+    /// <summary>Paints GUI items in enumeration order over the scene.</summary>
+    /// <param name="items">Paint commands in back-to-front order.</param>
     public void Draw(IEnumerable<GuiDrawItem> items)
     {
         var (width, height) = window.GetSize(); if (width <= 0 || height <= 0) return;
@@ -88,6 +104,7 @@ public sealed partial class GuiRenderer : IDisposable
                 Gl.glScissor(left, height - bottom, right - left, bottom - top);
                 var drawing = FitImage(item, texture);
                 SetGradient(item.Gradient);
+                SetImageSlice(drawing, texture);
                 FillVertices(drawing, texture, width, height); program.SetVector("shape", new(drawing.Bounds.Width, drawing.Bounds.Height, Math.Min(item.Radius, Math.Min(drawing.Bounds.Width, drawing.Bounds.Height) / 2)));
                 var pinned = GCHandle.Alloc(vertices, GCHandleType.Pinned);
                 try { gl.BufferSubData(0x8892, 0, vertices.Length * sizeof(float), pinned.AddrOfPinnedObject()); }
@@ -161,6 +178,7 @@ public sealed partial class GuiRenderer : IDisposable
     }
 
     private static void DeleteTexture(uint value) => Gl.glDeleteTextures(1, ref value);
+    /// <summary>Releases overlay buffers, shaders and cached textures.</summary>
     public void Dispose()
     {
         foreach (var texture in textures.Values) DeleteTexture(texture.Handle); textures.Clear();

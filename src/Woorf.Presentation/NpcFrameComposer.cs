@@ -14,8 +14,13 @@ internal sealed class NpcFrameComposer : IDisposable
     internal NpcFrameComposer(DataModel game) { this.game=game; game.DescendantMutated+=OnMutation; }
     private void OnMutation(Instance instance,string property)
     {
-        if(property is "Parent" or "PrimaryPart" or "Character") isDirty=true;
+        if (isDirty) return;
+        if (property is "PrimaryPart" or "Character" ||
+            property == "Parent" && (AffectsCharacters(instance) || instance.GetDescendants().Any(AffectsCharacters)))
+            isDirty = true;
     }
+
+    private static bool AffectsCharacters(Instance instance) => instance is Model or Humanoid or Player or Players;
 
     internal RenderItem[] Capture(RenderItem[] scene,double now)
     {

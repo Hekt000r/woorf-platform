@@ -22,6 +22,7 @@ internal sealed class Gl
     [UnmanagedFunctionPointer(CallingConvention.Winapi)] internal delegate int UniformLocation(uint program, [MarshalAs(UnmanagedType.LPStr)] string name);
     [UnmanagedFunctionPointer(CallingConvention.Winapi)] internal delegate void Matrix(int location, int count, byte transpose, float[] values);
     [UnmanagedFunctionPointer(CallingConvention.Winapi)] internal delegate void Vector(int location, float x, float y, float z);
+    [UnmanagedFunctionPointer(CallingConvention.Winapi)] internal delegate void Scalar(int location, float value);
     [UnmanagedFunctionPointer(CallingConvention.Winapi)] internal delegate void Divisor(uint index, uint divisor);
     [UnmanagedFunctionPointer(CallingConvention.Winapi)] internal delegate void DrawInstanced(uint mode, int count, uint type, nint offset, int instances);
     [UnmanagedFunctionPointer(CallingConvention.Winapi)] internal delegate void SubBuffer(uint target, nint offset, nint size, nint data);
@@ -43,6 +44,7 @@ internal sealed class Gl
     internal readonly UniformLocation GetUniformLocation;
     internal readonly Matrix UniformMatrix4fv;
     internal readonly Vector Uniform3f;
+    internal readonly Scalar Uniform1f;
     internal readonly Divisor VertexAttribDivisor;
     internal readonly DrawInstanced DrawElementsInstanced;
     internal readonly SubBuffer BufferSubData;
@@ -63,12 +65,14 @@ internal sealed class Gl
         DeleteProgram = Load<ObjectAction>("DeleteProgram"); GetProgramiv = Load<GetObject>("GetProgramiv");
         GetProgramInfoLog = Load<InfoLog>("GetProgramInfoLog"); GetUniformLocation = Load<UniformLocation>("GetUniformLocation");
         UniformMatrix4fv = Load<Matrix>("UniformMatrix4fv"); Uniform3f = Load<Vector>("Uniform3f");
+        Uniform1f = Load<Scalar>("Uniform1f");
         VertexAttribDivisor = Load<Divisor>("VertexAttribDivisor"); DrawElementsInstanced = Load<DrawInstanced>("DrawElementsInstanced");
         BufferSubData = Load<SubBuffer>("BufferSubData");
     }
 
     [DllImport("opengl32")] internal static extern void glViewport(int x, int y, int width, int height);
     [DllImport("opengl32")] internal static extern void glBlendFunc(uint source, uint destination);
+    [DllImport("opengl32")] internal static extern void glDepthMask(byte enabled);
     [DllImport("opengl32")] internal static extern void glScissor(int x, int y, int width, int height);
     [DllImport("opengl32")] internal static extern void glDisable(uint capability);
     [DllImport("opengl32")] internal static extern void glDrawArrays(uint mode, int first, int count);

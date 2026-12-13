@@ -2,6 +2,7 @@ using Woorf.Engine.Datatypes;
 
 namespace Woorf.Engine.DataModel;
 
+/// <summary>Typed value container with a Changed signal carrying the new value.</summary>
 public sealed class ValueObject : Instance
 {
     private object? value;
@@ -16,6 +17,7 @@ public sealed class ValueObject : Instance
         };
     }
 
+    /// <summary>Stored value subject to the concrete instance class's type constraints.</summary>
     public object? Value
     {
         get => value;
@@ -38,6 +40,7 @@ public sealed class ValueObject : Instance
         }
     }
 
+    /// <inheritdoc/>
     protected override void FirePropertyChanged(string property)
     {
         if (property != "Value") { base.FirePropertyChanged(property); return; }
@@ -45,8 +48,11 @@ public sealed class ValueObject : Instance
         GetPropertyChangedSignal("Value").Fire();
     }
 
+    /// <inheritdoc/>
     protected override bool HasProperty(string property) => property == "Value" || base.HasProperty(property);
+    /// <inheritdoc/>
     protected override void CopyPropertiesTo(Instance clone) => ((ValueObject)clone).value = value;
+    /// <inheritdoc/>
     protected override void ResolveCloneReferences(Instance clone, IReadOnlyDictionary<Instance, Instance> clones)
     {
         if (value is Instance instance) ((ValueObject)clone).value = clones.GetValueOrDefault(instance, instance);

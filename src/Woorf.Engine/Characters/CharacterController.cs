@@ -9,7 +9,7 @@ internal sealed class CharacterController : IDisposable
     private readonly PhysicsWorld world;
     private readonly Part collider;
     private readonly Humanoid humanoid;
-    private bool isDisposed;
+    private bool isDisposed, isJumping;
     private const float WalkableNormalY = 0.7f;
 
     internal CharacterController(PhysicsWorld world, Part collider, Humanoid humanoid)
@@ -40,7 +40,11 @@ internal sealed class CharacterController : IDisposable
     {
         var shouldJump = humanoid.ConsumeJump();
         var body = world.GetBody(collider);
-        if (body is null || collider.Anchored) return;
+        if (body is null || collider.Anchored)
+        {
+            SetJumping(false);
+            return;
+        }
         var desired = humanoid.Health > 0 ? humanoid.MoveDirection * (float)humanoid.WalkSpeed : default;
         var isGrounded = TryGetSupport(out var support);
         var velocityY = body.LinearVelocity.Y;
@@ -51,10 +55,21 @@ internal sealed class CharacterController : IDisposable
             desired = projected;
             velocityY = desired.Y;
         }
-        if (shouldJump && isGrounded && humanoid.Health > 0) velocityY = (float)humanoid.JumpPower;
+        var startsJump = shouldJump && isGrounded && humanoid.JumpPower > 0;
+        // Studio's first 240 Hz sample is 1.06 times JumpPower. Align the
+        // midpoint velocity of our semi-implicit step with that trajectory.
+        if (startsJump) velocityY = (float)humanoid.JumpPower * 1.06f + world.Gravity * (elapsed / 2 + 1f / 480);
         desired = ClipAgainstWalls(desired);
         body.LinearVelocity = new(desired.X, velocityY, desired.Z);
         Rotate(body, elapsed);
+        SetJumping(startsJump || isJumping && !isGrounded && velocityY > 0 && humanoid.Health > 0);
+    }
+
+    private void SetJumping(bool active)
+    {
+        if (isJumping == active) return;
+        isJumping = active;
+        humanoid.Jumping.Fire(active);
     }
 
     private void Rotate(RigidBody body, float elapsed)

@@ -1,7 +1,12 @@
 namespace Woorf.Engine.Datatypes;
 
+/// <summary>Script-facing font family, numeric weight and style used for GUI text.</summary>
+/// <param name="Family">Font family content identifier.</param>
+/// <param name="Weight">Numeric font weight.</param>
+/// <param name="Style">Font style code.</param>
 public sealed record FontFace(string Family, int Weight = 400, int Style = 0)
 {
+    /// <summary>Whether the font weight reaches the bold threshold of 600.</summary>
     public bool Bold => Weight >= 600;
     internal static string FamilyPath(string name) => $"rbxasset://fonts/families/{name}.json";
 

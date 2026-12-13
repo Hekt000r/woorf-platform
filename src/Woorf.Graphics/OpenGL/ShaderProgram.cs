@@ -56,5 +56,6 @@ internal sealed class ShaderProgram : IDisposable
         return location;
     }
     internal void SetVector(string name, Vector3 value) => gl.Uniform3f(GetUniform(name), value.X, value.Y, value.Z);
+    internal void SetFloat(string name, float value) => gl.Uniform1f(GetUniform(name), value);
     public void Dispose() { if (program != 0) gl.DeleteProgram(program); program = 0; }
 }
